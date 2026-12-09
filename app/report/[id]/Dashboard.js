@@ -2,7 +2,8 @@
 import {useMemo, useState} from 'react';
 import {METRICS, OBJECTIVES, sum, fmtInt, fmtPct, fmtMoney} from '../../../lib/metrics';
 
-const COLORS = ['var(--accent)', '#7cc4ff', '#ff9f7a', '#c59bff', '#ffd166'];
+const COLORS = ['#5eead4', '#7cc4ff', '#ff9f7a', '#c59bff', '#ffd166'];
+const STAGES = ['#7cc4ff', '#c59bff', '#ff7eb6', '#5eead4'];
 const PUBLISHERS = {facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger'};
 const by = (rows, key) => Map.groupBy(rows, key);
 const val = (key, t) => METRICS[key].get(t);
@@ -58,7 +59,7 @@ function Funnel({total, currency}) {
     ['Conversions', total.conversions || null]].filter(([, v]) => v != null && v > 0);
   const top = stages[0]?.[1] || 1;
   return <div className="funnel">{stages.map(([label, v], i) => <div key={label}>
-    <div className="funnel-bar" style={{width: Math.max(4, v / top * 100) + '%', opacity: 1 - i * .18}}><span>{label}</span><b>{fmtInt(v)}</b></div>
+    <div className="funnel-bar" style={{width: Math.max(4, v / top * 100) + '%', background: STAGES[i % 4]}}><span>{label}</span><b>{fmtInt(v)}</b></div>
     {i > 0 && <small>{fmtPct(v / stages[i - 1][1])} of {stages[i - 1][0].toLowerCase()}</small>}</div>)}</div>;
 }
 
@@ -72,12 +73,12 @@ function Heatmap({rows, metric, currency}) {
   while (cells.length % 7) cells.push(null);
   return <div><div className="heat">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <small key={i}>{d}</small>)}
     {cells.map((c, i) => c ? <button type="button" key={i} className="cell" onMouseEnter={() => setHover(c)} onFocus={() => setHover(c)}
-      style={{background: `color-mix(in srgb, var(--accent) ${Math.round(8 + (c[1] ?? 0) / max * 92)}%, var(--bg))`}}
+      style={{background: `color-mix(in srgb, #c59bff ${Math.round(8 + (c[1] ?? 0) / max * 92)}%, var(--bg))`}}
       aria-label={c[0] + ' ' + METRICS[metric].fmt(c[1], currency)}/> : <span key={i}/>)}</div>
     <p className="heat-read">{hover ? hover[0] + ' · ' + METRICS[metric].label + ' ' + METRICS[metric].fmt(hover[1], currency) : 'Hover a day to see ' + METRICS[metric].label.toLowerCase()}</p></div>;
 }
 
-export default function Dashboard({rows, platformRows, creativeRows}) {
+export default function Dashboard({rows, platformRows, creativeRows, admin = false}) {
   const currencies = [...by(rows, r => r.currency)].sort((a, b) => b[1].length - a[1].length).map(([c]) => c);
   const allDays = [...new Set(rows.map(r => r.day))].sort();
   const [currency, setCurrency] = useState(currencies[0]);
@@ -105,7 +106,7 @@ export default function Dashboard({rows, platformRows, creativeRows}) {
   const present = new Set(inCurrency.map(r => r.objective));
   const objectives = ['all', ...Object.keys(OBJECTIVES).filter(k => k !== 'all' && present.has(k))];
   const cfg = OBJECTIVES[objective] ?? OBJECTIVES.all;
-  const scoped = inCurrency.filter(r => (objective === 'all' || r.objective === objective) && (!account || r.account_id === account));
+  const scoped = inCurrency.filter(r => (objective === 'all' || r.objective === objective) && (!admin || !account || r.account_id === account));
   const campaigns = [...by(scoped, r => r.ck)];
   const activeCampaign = campaigns.some(([k]) => k === campaign) ? campaign : '';
   const filtered = scoped.filter(r => inRange(r) && (!activeCampaign || r.ck === activeCampaign));
@@ -150,8 +151,8 @@ export default function Dashboard({rows, platformRows, creativeRows}) {
         <option value="all">All dates</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="custom">Custom…</option></select></label>
       {range === 'custom' && <><label>Start<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
         <label>End<input type="date" value={end} onChange={e => setEnd(e.target.value)}/></label></>}
-      <label>Account<select value={account} onChange={e => setAccount(e.target.value)}><option value="">All accounts</option>
-        {[...by(inCurrency, r => r.account_id)].map(([k, [r]]) => <option key={k} value={k}>{r.account}</option>)}</select></label>
+      {admin && <label>Account<select value={account} onChange={e => setAccount(e.target.value)}><option value="">All accounts</option>
+        {[...by(inCurrency, r => r.account_id)].map(([k, [r]]) => <option key={k} value={k}>{r.account}</option>)}</select></label>}
       <label>Campaign<select value={activeCampaign} onChange={e => setCampaign(e.target.value)}><option value="">All campaigns</option>
         {campaigns.map(([k, [r]]) => <option key={k} value={k}>{r.campaign}</option>)}</select></label>
       {currencies.length > 1 && <label>Currency<select value={currency} onChange={e => {setCurrency(e.target.value); setAccount(''); setCampaign('');}}>
@@ -174,7 +175,7 @@ export default function Dashboard({rows, platformRows, creativeRows}) {
         <Chart days={days} lines={[{name: METRICS[cfg.trend].label, color: COLORS[0], values: series(cfg.trend),
           fmt: v => METRICS[cfg.trend].fmt(v, currency), axis: short}]}/></section>
       <section className="panel"><h2>Spend vs {METRICS[resultKey].label.toLowerCase()}</h2>
-        <Chart days={days} bars={{name: 'Spend', color: '#7cc4ff', values: series('spend'), fmt: v => fmtMoney(v, currency), axis: short}}
+        <Chart days={days} bars={{name: 'Spend', color: '#ffd166', values: series('spend'), fmt: v => fmtMoney(v, currency), axis: short}}
           lines={[{name: METRICS[resultKey].label, color: COLORS[0], values: series(resultKey), fmt: v => METRICS[resultKey].fmt(v, currency), axis: short}]}/></section>
     </div>
     <div className="grid2">
@@ -191,11 +192,11 @@ export default function Dashboard({rows, platformRows, creativeRows}) {
       <Heatmap rows={filtered} metric={heatKey} currency={currency}/></section>
 
     {!activeCampaign && <section className="panel table-panel"><h2>Campaign breakdown <small>· click a row for detail</small></h2>
-      <div className="scroller"><table><thead><tr>{th('campaign', 'Campaign')}{th('account', 'Account')}
+      <div className="scroller"><table><thead><tr>{th('campaign', 'Campaign')}{admin && th('account', 'Account')}
         {cfg.columns.map(k => th(k, METRICS[k].label))}</tr></thead><tbody>
         {table.map(({key, t, item}) => <tr key={key} className="click" tabIndex={0} onClick={() => pick(key)}
           onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), pick(key))}>
-          <th scope="row">{item.campaign}<br/><small>{OBJECTIVES[item.objective]?.label ?? 'Other'}</small></th><td>{item.account}</td>
+          <th scope="row">{item.campaign}<br/><small>{OBJECTIVES[item.objective]?.label ?? 'Other'}</small></th>{admin && <td>{item.account}</td>}
           {cfg.columns.map(k => <td key={k}>{show(k, t, currency)}</td>)}</tr>)}</tbody></table></div></section>}
 
     <section className="panel"><div className="head-row"><h2>Creatives</h2>

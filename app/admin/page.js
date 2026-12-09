@@ -41,6 +41,15 @@ export default async function Admin() {
         <button name="action" value="grant" disabled={!clients.rows.length || !releases.rows.length}>Grant access</button>
       </form>
     </div>
+    <section className="panel"><h2>Edit releases</h2>
+      {!releases.rows.length && <p>No releases yet.</p>}
+      {releases.rows.map(r => <form className="edit-row" key={r.id} action={updateAdmin}>
+        <input type="hidden" name="release" value={r.id}/>
+        <input name="artist" defaultValue={r.artist} required maxLength={160} aria-label="Artist"/>
+        <input name="title" defaultValue={r.title} required maxLength={160} aria-label="Release title"/>
+        <button name="action" value="edit-release">Save</button>
+      </form>)}
+    </section>
     <section className="panel"><h2>Client access</h2>
       {!grants.rows.length && <p>No clients have access to a release yet.</p>}
       {grants.rows.map(g => <form className="access-row" key={g.email + g.release_id} action={updateAdmin}>
