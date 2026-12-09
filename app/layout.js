@@ -3,7 +3,7 @@ import './style.css';
 export const metadata = {title: 'Campaign reports', description: 'Release advertising reports'};
 
 export default function Layout({children}) {
-  const brand = process.env.BRAND_NAME || 'Signal Studio';
+  const brand = process.env.BRAND_NAME || 'Pulsar Agency';
   const accent = process.env.BRAND_ACCENT;
   const logo = process.env.BRAND_LOGO_URL;
   return <html lang="en"><body style={{'--accent': /^#[0-9a-f]{6}$/i.test(accent || '') ? accent : '#d6f76f'}}>
