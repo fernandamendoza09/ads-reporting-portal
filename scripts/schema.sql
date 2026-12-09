@@ -49,3 +49,44 @@ CREATE TABLE IF NOT EXISTS login_limits (
   window_start timestamptz NOT NULL,
   attempts integer NOT NULL
 );
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS objective text;
+ALTER TABLE daily_performance ADD COLUMN IF NOT EXISTS reach bigint;
+ALTER TABLE daily_performance ADD COLUMN IF NOT EXISTS conversions bigint;
+ALTER TABLE daily_performance ADD COLUMN IF NOT EXISTS revenue numeric;
+CREATE TABLE IF NOT EXISTS ads (
+  platform text NOT NULL,
+  account_id text NOT NULL,
+  id text NOT NULL,
+  campaign_id text NOT NULL,
+  name text NOT NULL,
+  thumbnail_url text,
+  format text,
+  PRIMARY KEY (platform, account_id, id),
+  FOREIGN KEY (platform, account_id) REFERENCES accounts
+);
+CREATE TABLE IF NOT EXISTS ad_daily (
+  platform text NOT NULL,
+  account_id text NOT NULL,
+  ad_id text NOT NULL,
+  campaign_id text NOT NULL,
+  day date NOT NULL,
+  spend numeric NOT NULL,
+  impressions bigint NOT NULL,
+  clicks bigint NOT NULL,
+  lpv bigint,
+  conversions bigint,
+  revenue numeric,
+  PRIMARY KEY (platform, account_id, ad_id, day),
+  FOREIGN KEY (platform, account_id, ad_id) REFERENCES ads
+);
+CREATE TABLE IF NOT EXISTS platform_daily (
+  platform text NOT NULL,
+  account_id text NOT NULL,
+  campaign_id text NOT NULL,
+  day date NOT NULL,
+  publisher text NOT NULL,
+  spend numeric NOT NULL,
+  impressions bigint NOT NULL,
+  clicks bigint NOT NULL,
+  PRIMARY KEY (platform, account_id, campaign_id, day, publisher)
+);
