@@ -102,6 +102,10 @@ async function sync(id) {
       level: 'campaign', time_increment: '1', time_range: JSON.stringify(window), limit: '250', breakdowns: 'publisher_platform',
       fields: 'campaign_id,date_start,spend,impressions,inline_link_clicks',
       action_report_time: 'impression', use_unified_attribution_setting: 'true'}));
+    const demoRows = await fetchAll(base + '/insights', new URLSearchParams({
+      level: 'campaign', time_increment: '1', time_range: JSON.stringify(window), limit: '500', breakdowns: 'age,gender',
+      fields: 'campaign_id,date_start,spend,impressions,inline_link_clicks',
+      action_report_time: 'impression', use_unified_attribution_setting: 'true'}));
     await client.query('BEGIN');
     await client.query(`INSERT INTO accounts (id,name,currency,timezone) VALUES ($1,$2,$3,$4)
       ON CONFLICT (platform,id) DO UPDATE SET name=excluded.name,currency=excluded.currency,timezone=excluded.timezone`,
@@ -151,6 +155,13 @@ async function sync(id) {
       AS x(campaign_id text,day date,publisher text,spend numeric,impressions bigint,clicks bigint)
       ON CONFLICT DO NOTHING`,
       [id,JSON.stringify(platformRows.map(r => ({campaign_id: r.campaign_id, day: r.date_start, publisher: r.publisher_platform,
+        spend: r.spend, impressions: r.impressions, clicks: r.inline_link_clicks ?? '0'})))]);
+    await client.query("DELETE FROM demographic_daily WHERE platform='meta' AND account_id=$1 AND day BETWEEN $2 AND $3", [id,window.since,window.until]);
+    await client.query(`INSERT INTO demographic_daily (platform,account_id,campaign_id,day,age,gender,spend,impressions,clicks)
+      SELECT 'meta',$1,campaign_id,day,age,gender,spend,impressions,clicks FROM jsonb_to_recordset($2)
+      AS x(campaign_id text,day date,age text,gender text,spend numeric,impressions bigint,clicks bigint)
+      ON CONFLICT DO NOTHING`,
+      [id,JSON.stringify(demoRows.map(r => ({campaign_id: r.campaign_id, day: r.date_start, age: r.age, gender: r.gender,
         spend: r.spend, impressions: r.impressions, clicks: r.inline_link_clicks ?? '0'})))]);
     await client.query("UPDATE accounts SET last_success=now(),sync_status='Updated' WHERE platform='meta' AND id=$1",[id]);
     await client.query('COMMIT');

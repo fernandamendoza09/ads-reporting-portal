@@ -63,6 +63,25 @@ function Funnel({total, currency}) {
     {i > 0 && <small>{fmtPct(v / stages[i - 1][1])} of {stages[i - 1][0].toLowerCase()}</small>}</div>)}</div>;
 }
 
+const GENDERS = {female: ['Female', '#ff7eb6'], male: ['Male', '#7cc4ff'], unknown: ['Unknown', '#c59bff']};
+function Demographics({rows, metric, currency}) {
+  const [hover, setHover] = useState(null);
+  const ages = [...new Set(rows.map(r => r.age))].sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  if (!ages.length) return <p>No demographic data synced for this selection yet.</p>;
+  const cell = (age, g) => rows.filter(r => r.age === age && r.gender === g).reduce((s, r) => s + (+r[metric] || 0), 0);
+  const genders = Object.keys(GENDERS).filter(g => rows.some(r => r.gender === g));
+  const data = ages.map(age => ({age, vals: genders.map(g => cell(age, g))}));
+  const total = data.reduce((s, d) => s + d.vals.reduce((a, b) => a + b, 0), 0) || 1;
+  const max = Math.max(1e-9, ...data.flatMap(d => d.vals));
+  const f = v => metric === 'spend' ? fmtMoney(v, currency) : fmtInt(v);
+  return <div><div className="demo-legend">{genders.map(g => <span key={g}><i style={{background: GENDERS[g][1]}}/>{GENDERS[g][0]}</span>)}</div>
+    <div className="demo-chart">{data.map(d => <div className="demo-col" key={d.age} onMouseEnter={() => setHover(d)} onMouseLeave={() => setHover(null)}>
+      <div className="demo-bars">{d.vals.map((v, i) => <div key={i} className="demo-bar" style={{height: v / max * 100 + '%', background: GENDERS[genders[i]][1]}}/>)}</div>
+      <small>{d.age}</small></div>)}</div>
+    <p className="heat-read">{hover ? hover.age + ' · ' + hover.vals.map((v, i) => GENDERS[genders[i]][0] + ' ' + f(v)).join(' · ') + ' · ' + fmtPct(hover.vals.reduce((a, b) => a + b, 0) / total) + ' of total'
+      : 'Hover an age group for details'}</p></div>;
+}
+
 function Heatmap({rows, metric, currency}) {
   const [hover, setHover] = useState(null);
   const daily = [...by(rows, r => r.day)].map(([day, items]) => [day, val(metric, sum(items))]).sort(([a], [b]) => a.localeCompare(b));
@@ -78,7 +97,7 @@ function Heatmap({rows, metric, currency}) {
     <p className="heat-read">{hover ? hover[0] + ' · ' + METRICS[metric].label + ' ' + METRICS[metric].fmt(hover[1], currency) : 'Hover a day to see ' + METRICS[metric].label.toLowerCase()}</p></div>;
 }
 
-export default function Dashboard({rows, platformRows, creativeRows, admin = false}) {
+export default function Dashboard({rows, platformRows, creativeRows, demographicRows = [], admin = false}) {
   const currencies = [...by(rows, r => r.currency)].sort((a, b) => b[1].length - a[1].length).map(([c]) => c);
   const allDays = [...new Set(rows.map(r => r.day))].sort();
   const [currency, setCurrency] = useState(currencies[0]);
@@ -91,6 +110,7 @@ export default function Dashboard({rows, platformRows, creativeRows, admin = fal
   const [sort, setSort] = useState({key: 'spend', dir: -1});
   const [creativeSort, setCreativeSort] = useState('');
   const [heatMetric, setHeatMetric] = useState('');
+  const [demoMetric, setDemoMetric] = useState('impressions');
 
   const last = allDays[allDays.length - 1];
   const bounds = useMemo(() => {
@@ -120,9 +140,12 @@ export default function Dashboard({rows, platformRows, creativeRows, admin = fal
   const keys = new Set(filtered.map(r => r.ck));
   const creatives = [...by(creativeRows.filter(r => r.currency === currency && keys.has(r.ck) && inRange(r)), r => r.ad_id)]
     .map(([id, items]) => ({id, t: sum(items), ...items[0]}));
-  const cSortKey = creativeSort || cfg.creative[cfg.creative.length - 1];
-  const rankKeys = [...new Set([...cfg.creative, 'ctr', 'conversions', 'spend'])];
+  const traffic = objective === 'traffic';
+  const cardKeys = traffic ? ['spend', 'clicks', 'ctr', 'cpc'] : [...new Set([...cfg.creative, 'ctr', 'conversions'])];
+  const rankKeys = traffic ? ['clicks', 'ctr', 'cpc', 'spend'] : [...new Set([...cfg.creative, 'ctr', 'conversions', 'spend'])];
+  const cSortKey = rankKeys.includes(creativeSort) ? creativeSort : traffic ? 'clicks' : cfg.creative[cfg.creative.length - 1];
   const ranked = creatives.sort((a, b) => (val(cSortKey, b.t) ?? -1) - (val(cSortKey, a.t) ?? -1));
+  const demographics = demographicRows.filter(r => r.currency === currency && keys.has(r.ck) && inRange(r));
   const platforms = [...by(platformRows.filter(r => r.currency === currency && keys.has(r.ck) && inRange(r)), r => r.publisher)]
     .map(([name, items]) => ({name, t: sum(items)})).sort((a, b) => b.t.spend - a.t.spend);
   const platformSpend = platforms.reduce((s, p) => s + p.t.spend, 0) || 1;
@@ -186,12 +209,17 @@ export default function Dashboard({rows, platformRows, creativeRows, admin = fal
           <div className="plat-track"><div style={{width: p.t.spend / platformSpend * 100 + '%', background: COLORS[i % 5]}}/></div></div>)
           : <p>No platform breakdown synced yet.</p>}</section>
     </div>
-    <section className="panel"><div className="head-row"><h2>Daily heatmap</h2>
+    <div className="grid2">
+      <section className="panel"><div className="head-row"><h2>Daily heatmap</h2>
       <select aria-label="Heatmap metric" value={heatKey} onChange={e => setHeatMetric(e.target.value)}>
         {cfg.kpis.map(k => <option key={k} value={k}>{METRICS[k].label}</option>)}</select></div>
       <Heatmap rows={filtered} metric={heatKey} currency={currency}/></section>
+    <section className="panel"><div className="head-row"><h2>Demographics</h2>
+      <select aria-label="Demographic metric" value={demoMetric} onChange={e => setDemoMetric(e.target.value)}>
+        <option value="impressions">Impressions</option><option value="clicks">Link clicks</option><option value="spend">Spend</option></select></div>
+      <Demographics rows={demographics} metric={demoMetric} currency={currency}/></section></div>
 
-    {!activeCampaign && <section className="panel table-panel"><h2>Campaign breakdown <small>· click a row for detail</small></h2>
+    {!activeCampaign && table.length > 2 && <section className="panel table-panel"><h2>Campaign breakdown <small>· click a row for detail</small></h2>
       <div className="scroller"><table><thead><tr>{th('campaign', 'Campaign')}{admin && th('account', 'Account')}
         {cfg.columns.map(k => th(k, METRICS[k].label))}</tr></thead><tbody>
         {table.map(({key, t, item}) => <tr key={key} className="click" tabIndex={0} onClick={() => pick(key)}
@@ -206,7 +234,7 @@ export default function Dashboard({rows, platformRows, creativeRows, admin = fal
         <div className="thumb">{c.thumb ? <img src={c.thumb} alt={c.ad} loading="lazy" referrerPolicy="no-referrer"/> : <span>No preview</span>}
           <b className="rank">#{i + 1}</b>{c.format && <em>{c.format}</em>}</div>
         <div className="creative-body"><strong>{c.ad}</strong><small>{rows.find(r => r.ck === c.ck)?.campaign}</small>
-          <dl>{[...new Set([...cfg.creative, 'ctr', 'conversions'])].slice(0, 4).map(k => <div key={k}><dt>{METRICS[k].label}</dt><dd>{show(k, c.t, currency)}</dd></div>)}</dl></div>
+          <dl>{cardKeys.slice(0, 4).map(k => <div key={k}><dt>{METRICS[k].label}</dt><dd>{show(k, c.t, currency)}</dd></div>)}</dl></div>
       </article>)}</div> : <p>No creative data synced for this selection yet.</p>}</section>
     </>}
   </>;
