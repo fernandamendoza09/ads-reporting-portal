@@ -90,3 +90,15 @@ CREATE TABLE IF NOT EXISTS platform_daily (
   clicks bigint NOT NULL,
   PRIMARY KEY (platform, account_id, campaign_id, day, publisher)
 );
+CREATE TABLE IF NOT EXISTS demographic_daily (
+  platform text NOT NULL,
+  account_id text NOT NULL,
+  campaign_id text NOT NULL,
+  day date NOT NULL,
+  age text NOT NULL,
+  gender text NOT NULL,
+  spend numeric NOT NULL,
+  impressions bigint NOT NULL,
+  clicks bigint NOT NULL,
+  PRIMARY KEY (platform, account_id, campaign_id, day, age, gender)
+);

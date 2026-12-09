@@ -1,7 +1,7 @@
 import {notFound, redirect} from 'next/navigation';
 import db from '../../../lib/db.mjs';
 import {identity} from '../../../lib/auth';
-import {demoRows, demoPlatformRows, demoCreativeRows, release as demoRelease} from '../../../lib/demo';
+import {demoRows, demoPlatformRows, demoCreativeRows, demoDemographicRows, release as demoRelease} from '../../../lib/demo';
 import {campaignKey, objectiveOf} from '../../../lib/metrics';
 import Dashboard from './Dashboard';
 
@@ -16,6 +16,7 @@ export default async function Report({params}) {
   let rows = demoRows;
   let platformRows = demoPlatformRows;
   let creativeRows = demoCreativeRows;
+  let demographicRows = demoDemographicRows;
   let admin = false;
   let accounts = [{name: 'United States', sync_status: 'Demo data'}, {name: 'Mexico', sync_status: 'Demo data'}];
   if (demo) {
@@ -33,7 +34,7 @@ export default async function Report({params}) {
     const access = `c.release_id=$1 AND ($2::boolean OR EXISTS(
       SELECT 1 FROM release_access WHERE email=$3 AND release_id=c.release_id))`;
     const args = [id,user.admin,user.email];
-    const [metrics, status, platforms, creatives] = await Promise.all([
+    const [metrics, status, platforms, creatives, demographics] = await Promise.all([
       db.query(`SELECT d.*,d.day::text AS day,c.name AS campaign,c.objective,a.name AS account,a.currency
         FROM daily_performance d JOIN campaigns c ON (d.platform,d.account_id,d.campaign_id)=(c.platform,c.account_id,c.id)
         JOIN accounts a ON (a.platform,a.id)=(c.platform,c.account_id)
@@ -48,15 +49,21 @@ export default async function Report({params}) {
         FROM ad_daily d JOIN ads x ON (d.platform,d.account_id,d.ad_id)=(x.platform,x.account_id,x.id)
         JOIN campaigns c ON (d.platform,d.account_id,d.campaign_id)=(c.platform,c.account_id,c.id)
         JOIN accounts a ON (a.platform,a.id)=(c.platform,c.account_id) WHERE ${access}`, args),
+      db.query(`SELECT p.platform,p.account_id,p.campaign_id,p.day::text AS day,p.age,p.gender,p.spend,p.impressions,p.clicks,a.currency
+        FROM demographic_daily p JOIN campaigns c ON (p.platform,p.account_id,p.campaign_id)=(c.platform,c.account_id,c.id)
+        JOIN accounts a ON (a.platform,a.id)=(c.platform,c.account_id) WHERE ${access}`, args),
     ]);
     rows = metrics.rows.map(num);
     platformRows = platforms.rows.map(r => num({...r, ck: campaignKey(r)}));
     creativeRows = creatives.rows.map(r => num({...r, ck: campaignKey(r)}));
+    demographicRows = demographics.rows.map(r => num({...r, ck: campaignKey(r)}));
     accounts = status.rows;
   }
   rows = rows.map(r => ({account_id: r.account_id, account: r.account, currency: r.currency, ck: campaignKey(r),
     campaign: r.campaign, objective: objectiveOf(r.objective), day: r.day, spend: r.spend, impressions: r.impressions,
     reach: r.reach ?? null, clicks: r.clicks, lpv: r.lpv ?? null, conversions: r.conversions ?? null, revenue: r.revenue ?? null}));
+  demographicRows = demographicRows.map(r => ({ck: r.ck, currency: r.currency, day: r.day, age: r.age, gender: r.gender,
+    spend: r.spend, impressions: r.impressions, clicks: r.clicks}));
   const objectiveByCampaign = new Map(rows.map(r => [r.ck, r.objective]));
   creativeRows = creativeRows.map(r => ({ck: r.ck, currency: r.currency, day: r.day, ad_id: r.ad_id, ad: r.ad, format: r.format,
     thumb: r.thumb, spend: r.spend, impressions: r.impressions, clicks: r.clicks, lpv: r.lpv ?? null,
@@ -65,7 +72,7 @@ export default async function Report({params}) {
     at: a.last_success ? new Date(a.last_success).toISOString().slice(0,16).replace('T',' ') + ' UTC' : null}));
   return <>
     <div className="intro report-intro"><a href="/">← All reports</a><div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>Meta Ads performance</p></div>
-    <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows} admin={!!admin}/>
+    <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows} demographicRows={demographicRows} admin={!!admin}/>
     {admin && <section className="panel"><h2>Data freshness</h2>{fresh.map(a =>
       <div className="access-row" key={a.key}><strong>{a.name}</strong><span>{a.status} · {a.at ?? 'No live sync yet'}</span></div>
     )}</section>}
