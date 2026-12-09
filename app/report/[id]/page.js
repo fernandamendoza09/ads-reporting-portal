@@ -16,11 +16,13 @@ export default async function Report({params}) {
   let rows = demoRows;
   let platformRows = demoPlatformRows;
   let creativeRows = demoCreativeRows;
+  let admin = false;
   let accounts = [{name: 'United States', sync_status: 'Demo data'}, {name: 'Mexico', sync_status: 'Demo data'}];
   if (!demo) {
     if (!/^\d{1,18}$/.test(id)) notFound();
     const user = await identity();
     if (!user) redirect('/');
+    admin = user.admin;
     if (!process.env.DATABASE_URL) notFound();
     const result = await db.query(`SELECT artist,title FROM releases r WHERE id=$1
       AND ($2::boolean OR EXISTS(SELECT 1 FROM release_access WHERE email=$3 AND release_id=r.id))`, [id,user.admin,user.email]);
@@ -61,9 +63,9 @@ export default async function Report({params}) {
     at: a.last_success ? new Date(a.last_success).toISOString().slice(0,16).replace('T',' ') + ' UTC' : null}));
   return <>
     <div className="intro report-intro"><a href="/">← All reports</a><div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>Meta Ads performance</p></div>
-    <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows}/>
-    <section className="panel"><h2>Data freshness</h2>{fresh.map(a =>
+    <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows} admin={!!admin}/>
+    {admin && <section className="panel"><h2>Data freshness</h2>{fresh.map(a =>
       <div className="access-row" key={a.key}><strong>{a.name}</strong><span>{a.status} · {a.at ?? 'No live sync yet'}</span></div>
-    )}</section>
+    )}</section>}
   </>;
 }

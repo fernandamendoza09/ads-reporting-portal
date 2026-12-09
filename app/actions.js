@@ -20,6 +20,9 @@ export async function updateAdmin(form) {
   if (action === 'release' && get('artist') && get('title')) {
     await db.query('INSERT INTO releases (artist,title) VALUES ($1,$2)', [get('artist').slice(0, 160), get('title').slice(0, 160)]);
   }
+  if (action === 'edit-release' && /^\d+$/.test(release) && get('artist') && get('title')) {
+    await db.query('UPDATE releases SET artist=$1,title=$2 WHERE id=$3', [get('artist').slice(0, 160), get('title').slice(0, 160), release]);
+  }
   if (action === 'campaign' && (!release || /^\d+$/.test(release))) {
     const [platform, account, campaign] = get('campaign').split(':');
     await db.query('UPDATE campaigns SET release_id=$1 WHERE platform=$2 AND account_id=$3 AND id=$4',
