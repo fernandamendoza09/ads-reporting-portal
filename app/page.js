@@ -24,6 +24,6 @@ export default async function Home({searchParams}) {
       <label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
       <button>Sign in</button>
     </form>}
-    <a className="panel report-link" href="/report/demo"><span>Demo report · fictional data</span><strong>Iris Vale / After the Signal ↗</strong></a>
+    {user?.admin && <a className="panel report-link" href="/report/demo"><span>Demo report · fictional data</span><strong>Iris Vale / After the Signal ↗</strong></a>}
   </>;
 }

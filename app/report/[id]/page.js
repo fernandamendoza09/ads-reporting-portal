@@ -18,7 +18,9 @@ export default async function Report({params}) {
   let creativeRows = demoCreativeRows;
   let admin = false;
   let accounts = [{name: 'United States', sync_status: 'Demo data'}, {name: 'Mexico', sync_status: 'Demo data'}];
-  if (!demo) {
+  if (demo) {
+    if (!(await identity())?.admin) notFound();
+  } else {
     if (!/^\d{1,18}$/.test(id)) notFound();
     const user = await identity();
     if (!user) redirect('/');

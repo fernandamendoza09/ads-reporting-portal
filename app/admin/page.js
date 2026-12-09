@@ -43,12 +43,23 @@ export default async function Admin() {
     </div>
     <section className="panel"><h2>Edit releases</h2>
       {!releases.rows.length && <p>No releases yet.</p>}
-      {releases.rows.map(r => <form className="edit-row" key={r.id} action={updateAdmin}>
-        <input type="hidden" name="release" value={r.id}/>
-        <input name="artist" defaultValue={r.artist} required maxLength={160} aria-label="Artist"/>
-        <input name="title" defaultValue={r.title} required maxLength={160} aria-label="Release title"/>
-        <button name="action" value="edit-release">Save</button>
-      </form>)}
+      {releases.rows.map(r => <div className="release-edit" key={r.id}>
+        <form className="edit-row" action={updateAdmin}>
+          <input type="hidden" name="release" value={r.id}/>
+          <input name="artist" defaultValue={r.artist} required maxLength={160} aria-label="Artist"/>
+          <input name="title" defaultValue={r.title} required maxLength={160} aria-label="Release title"/>
+          <button name="action" value="edit-release">Save</button>
+        </form>
+        <div className="assigned"><small>Assigned campaigns</small>
+          {!campaigns.rows.some(c => c.release_id === r.id) && <p>No campaigns assigned.</p>}
+          {campaigns.rows.filter(c => c.release_id === r.id).map(c => {
+            const key = [c.platform,c.account_id,c.id].join(':');
+            return <form className="access-row" key={key} action={updateAdmin}>
+              <span>{c.name} · {c.account}</span><input type="hidden" name="campaign" value={key}/>
+              <input type="hidden" name="release" value=""/>
+              <button className="secondary" name="action" value="campaign">Remove</button></form>;
+          })}</div>
+      </div>)}
     </section>
     <section className="panel"><h2>Client access</h2>
       {!grants.rows.length && <p>No clients have access to a release yet.</p>}
