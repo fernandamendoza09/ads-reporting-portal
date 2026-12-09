@@ -93,7 +93,7 @@ async function sync(id) {
     }
     const objectives = new Map((await fetchAll(base + '/campaigns', new URLSearchParams({fields: 'id,objective', limit: '500'})))
       .map(c => [c.id, c.objective ?? null]));
-    const adMeta = await fetchAll(base + '/ads', new URLSearchParams({fields: 'id,name,campaign_id,creative{thumbnail_url,image_url,object_type}', limit: '250'}));
+    const adMeta = await fetchAll(base + '/ads', new URLSearchParams({fields: 'id,name,campaign_id,creative.thumbnail_width(640).thumbnail_height(640){thumbnail_url,image_url,object_type}', limit: '250'}));
     const adRows = await fetchAll(base + '/insights', new URLSearchParams({
       level: 'ad', time_increment: '1', time_range: JSON.stringify(window), limit: '250',
       fields: 'ad_id,ad_name,campaign_id,date_start,spend,impressions,inline_link_clicks,actions,action_values',
