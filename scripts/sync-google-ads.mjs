@@ -84,7 +84,7 @@ function range(timezone) {
   day.setUTCDate(day.getUTCDate() - days + 1);
   return {since: day.toISOString().slice(0, 10), until};
 }
-const metricCols = `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value, metrics.video_views`;
+const metricCols = `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value, metrics.video_trueview_views`;
 
 async function sync(id) {
   const client = await db.connect();
@@ -117,7 +117,7 @@ async function sync(id) {
       campaigns.set(r.campaign.id, {id: r.campaign.id, name: r.campaign.name, objective: r.campaign.advertisingChannelType ?? null});
       return {campaign_id: r.campaign.id, day: r.segments.date, spend: micros(r.metrics.costMicros), impressions: int(r.metrics.impressions),
         clicks: int(r.metrics.clicks), conversions: int(r.metrics.conversions), revenue: String(r.metrics.conversionsValue ?? 0),
-        views: int(r.metrics.videoViews)};
+        views: int(r.metrics.videoTrueviewViews)};
     });
     const adMap = new Map();
     const adDaily = adRows.map(r => {
@@ -128,7 +128,7 @@ async function sync(id) {
         thumb: video?.youtube ? 'https://img.youtube.com/vi/' + video.youtube + '/hqdefault.jpg' : null});
       return {ad_id: ad.id, campaign_id: r.campaign.id, day: r.segments.date, spend: micros(r.metrics.costMicros),
         impressions: int(r.metrics.impressions), clicks: int(r.metrics.clicks), conversions: int(r.metrics.conversions),
-        revenue: String(r.metrics.conversionsValue ?? 0), views: int(r.metrics.videoViews)};
+        revenue: String(r.metrics.conversionsValue ?? 0), views: int(r.metrics.videoTrueviewViews)};
     });
     const network = new Map();
     for (const r of networkRows) {
