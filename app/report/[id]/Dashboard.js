@@ -4,7 +4,9 @@ import {METRICS, OBJECTIVES, sum, fmtInt, fmtPct, fmtMoney} from '../../../lib/m
 
 const COLORS = ['#5eead4', '#7cc4ff', '#ff9f7a', '#c59bff', '#ffd166'];
 const STAGES = ['#7cc4ff', '#c59bff', '#ff7eb6', '#5eead4'];
-const PUBLISHERS = {facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger'};
+const PUBLISHERS = {facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger',
+  SEARCH: 'Google Search', SEARCH_PARTNERS: 'Search partners', CONTENT: 'Google Display', MIXED: 'Google (mixed)',
+  YOUTUBE: 'YouTube', YOUTUBE_SEARCH: 'YouTube Search', YOUTUBE_WATCH: 'YouTube Videos', GOOGLE_TV: 'Google TV'};
 const by = (rows, key) => Map.groupBy(rows, key);
 const val = (key, t) => METRICS[key].get(t);
 const show = (key, t, cur) => METRICS[key].fmt(val(key, t), cur);
