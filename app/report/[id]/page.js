@@ -71,7 +71,7 @@ export default async function Report({params}) {
   const fresh = accounts.map(a => ({key: String(a.id ?? a.name), name: a.name, status: a.sync_status,
     at: a.last_success ? new Date(a.last_success).toISOString().slice(0,16).replace('T',' ') + ' UTC' : null}));
   return <>
-    <div className="intro report-intro"><a href="/">← All reports</a><div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>Meta Ads performance</p></div>
+    <div className="intro report-intro"><a href="/">← All reports</a><div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>{[...new Set(accounts.map(a => a.platform === 'google' ? 'Google Ads & YouTube' : 'Meta Ads'))].join(' + ') || 'Meta Ads'} performance</p></div>
     <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows} demographicRows={demographicRows} admin={!!admin}/>
     {admin && <section className="panel"><h2>Data freshness</h2>{fresh.map(a =>
       <div className="access-row" key={a.key}><strong>{a.name}</strong><span>{a.status} · {a.at ?? 'No live sync yet'}</span></div>
