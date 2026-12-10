@@ -52,7 +52,7 @@ async function query(id, gaql) {
           method: 'POST',
           headers: {Authorization: 'Bearer ' + token, 'developer-token': env.GOOGLE_ADS_DEVELOPER_TOKEN,
             'Content-Type': 'application/json', ...(loginId && {'login-customer-id': loginId})},
-          body: JSON.stringify({query: gaql, pageSize: 10000, ...(pageToken && {pageToken})}),
+                body: JSON.stringify({query: gaql, ...(pageToken && {pageToken})}),
           signal: AbortSignal.timeout(60000), redirect: 'error'});
         result = await res.json();
         if (res.ok) break;
