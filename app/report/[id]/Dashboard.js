@@ -57,7 +57,7 @@ function Chart({days, bars, lines}) {
 }
 
 function Funnel({total, currency}) {
-  const stages = [['Impressions', total.impressions], ['Link clicks', total.clicks], ['Landing page views', total.lpv],
+  const stages = [['Impressions', total.impressions], ['Views', total.views || null], ['Link clicks', total.clicks], ['Landing page views', total.lpv],
     ['Conversions', total.conversions || null]].filter(([, v]) => v != null && v > 0);
   const top = stages[0]?.[1] || 1;
   return <div className="funnel">{stages.map(([label, v], i) => <div key={label}>
@@ -142,10 +142,10 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
   const keys = new Set(filtered.map(r => r.ck));
   const creatives = [...by(creativeRows.filter(r => r.currency === currency && keys.has(r.ck) && inRange(r)), r => r.ad_id)]
     .map(([id, items]) => ({id, t: sum(items), ...items[0]}));
-  const traffic = objective === 'traffic';
-  const cardKeys = traffic ? ['spend', 'clicks', 'ctr', 'cpc'] : [...new Set([...cfg.creative, 'ctr', 'conversions'])];
-  const rankKeys = traffic ? ['clicks', 'ctr', 'cpc', 'spend'] : [...new Set([...cfg.creative, 'ctr', 'conversions', 'spend'])];
-  const cSortKey = rankKeys.includes(creativeSort) ? creativeSort : traffic ? 'clicks' : cfg.creative[cfg.creative.length - 1];
+  const traffic = objective === 'traffic', video = objective === 'video';
+  const cardKeys = video ? ['spend', 'views', 'cpv', 'viewRate'] : traffic ? ['spend', 'clicks', 'ctr', 'cpc'] : [...new Set([...cfg.creative, 'ctr', 'conversions'])];
+  const rankKeys = video ? ['views', 'cpv', 'viewRate', 'spend'] : traffic ? ['clicks', 'ctr', 'cpc', 'spend'] : [...new Set([...cfg.creative, 'ctr', 'conversions', 'spend'])];
+  const cSortKey = rankKeys.includes(creativeSort) ? creativeSort : video ? 'views' : traffic ? 'clicks' : cfg.creative[cfg.creative.length - 1];
   const ranked = creatives.sort((a, b) => (val(cSortKey, b.t) ?? -1) - (val(cSortKey, a.t) ?? -1));
   const demographics = demographicRows.filter(r => r.currency === currency && keys.has(r.ck) && inRange(r));
   const platforms = [...by(platformRows.filter(r => r.currency === currency && keys.has(r.ck) && inRange(r)), r => r.publisher)]

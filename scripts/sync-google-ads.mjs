@@ -84,7 +84,7 @@ function range(timezone) {
   day.setUTCDate(day.getUTCDate() - days + 1);
   return {since: day.toISOString().slice(0, 10), until};
 }
-const metricCols = `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value`;
+const metricCols = `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value, metrics.video_views`;
 
 async function sync(id) {
   const client = await db.connect();
@@ -110,7 +110,8 @@ async function sync(id) {
     const daily = campaignRows.map(r => {
       campaigns.set(r.campaign.id, {id: r.campaign.id, name: r.campaign.name, objective: r.campaign.advertisingChannelType ?? null});
       return {campaign_id: r.campaign.id, day: r.segments.date, spend: micros(r.metrics.costMicros), impressions: int(r.metrics.impressions),
-        clicks: int(r.metrics.clicks), conversions: int(r.metrics.conversions), revenue: String(r.metrics.conversionsValue ?? 0)};
+        clicks: int(r.metrics.clicks), conversions: int(r.metrics.conversions), revenue: String(r.metrics.conversionsValue ?? 0),
+        views: int(r.metrics.videoViews)};
     });
     const adMap = new Map();
     const adDaily = adRows.map(r => {
@@ -118,7 +119,7 @@ async function sync(id) {
       adMap.set(ad.id, {id: ad.id, campaign_id: r.campaign.id, name: ad.name || 'Ad ' + ad.id, format: ad.type ?? null});
       return {ad_id: ad.id, campaign_id: r.campaign.id, day: r.segments.date, spend: micros(r.metrics.costMicros),
         impressions: int(r.metrics.impressions), clicks: int(r.metrics.clicks), conversions: int(r.metrics.conversions),
-        revenue: String(r.metrics.conversionsValue ?? 0)};
+        revenue: String(r.metrics.conversionsValue ?? 0), views: int(r.metrics.videoViews)};
     });
     const network = new Map();
     for (const r of networkRows) {
@@ -139,18 +140,18 @@ async function sync(id) {
       [id, JSON.stringify([...campaigns.values()])]);
     const clear = t => client.query(`DELETE FROM ${t} WHERE platform='google' AND account_id=$1 AND day BETWEEN $2 AND $3`, [id, w.since, w.until]);
     await clear('daily_performance');
-    await client.query(`INSERT INTO daily_performance (platform,account_id,campaign_id,day,spend,impressions,clicks,conversions,revenue)
-      SELECT 'google',$1,campaign_id,day,spend,impressions,clicks,conversions,revenue FROM jsonb_to_recordset($2)
-      AS x(campaign_id text,day date,spend numeric,impressions bigint,clicks bigint,conversions bigint,revenue numeric)`,
+    await client.query(`INSERT INTO daily_performance (platform,account_id,campaign_id,day,spend,impressions,clicks,conversions,revenue,views)
+      SELECT 'google',$1,campaign_id,day,spend,impressions,clicks,conversions,revenue,views FROM jsonb_to_recordset($2)
+      AS x(campaign_id text,day date,spend numeric,impressions bigint,clicks bigint,conversions bigint,revenue numeric,views bigint)`,
       [id, JSON.stringify(daily)]);
     await client.query(`INSERT INTO ads (platform,account_id,id,campaign_id,name,format)
       SELECT 'google',$1,id,campaign_id,name,format FROM jsonb_to_recordset($2) AS x(id text,campaign_id text,name text,format text)
       ON CONFLICT (platform,account_id,id) DO UPDATE SET campaign_id=excluded.campaign_id,name=excluded.name,format=excluded.format`,
       [id, JSON.stringify([...adMap.values()])]);
     await clear('ad_daily');
-    await client.query(`INSERT INTO ad_daily (platform,account_id,ad_id,campaign_id,day,spend,impressions,clicks,conversions,revenue)
-      SELECT 'google',$1,ad_id,campaign_id,day,spend,impressions,clicks,conversions,revenue FROM jsonb_to_recordset($2)
-      AS x(ad_id text,campaign_id text,day date,spend numeric,impressions bigint,clicks bigint,conversions bigint,revenue numeric)
+    await client.query(`INSERT INTO ad_daily (platform,account_id,ad_id,campaign_id,day,spend,impressions,clicks,conversions,revenue,views)
+      SELECT 'google',$1,ad_id,campaign_id,day,spend,impressions,clicks,conversions,revenue,views FROM jsonb_to_recordset($2)
+      AS x(ad_id text,campaign_id text,day date,spend numeric,impressions bigint,clicks bigint,conversions bigint,revenue numeric,views bigint)
       ON CONFLICT DO NOTHING`, [id, JSON.stringify(adDaily)]);
     await clear('platform_daily');
     await client.query(`INSERT INTO platform_daily (platform,account_id,campaign_id,day,publisher,spend,impressions,clicks)

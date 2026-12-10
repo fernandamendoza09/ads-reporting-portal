@@ -6,7 +6,7 @@ import {campaignKey, objectiveOf} from '../../../lib/metrics';
 import Dashboard from './Dashboard';
 
 
-const NUM = ['spend','impressions','reach','clicks','lpv','conversions','revenue'];
+const NUM = ['spend','impressions','reach','clicks','lpv','conversions','revenue','views'];
 const num = row => { for (const k of NUM) if (row[k] != null) row[k] = Number(row[k]); return row; };
 
 export default async function Report({params}) {
@@ -44,7 +44,7 @@ export default async function Report({params}) {
       db.query(`SELECT p.platform,p.account_id,p.campaign_id,p.day::text AS day,p.publisher,p.spend,p.impressions,p.clicks,a.currency
         FROM platform_daily p JOIN campaigns c ON (p.platform,p.account_id,p.campaign_id)=(c.platform,c.account_id,c.id)
         JOIN accounts a ON (a.platform,a.id)=(c.platform,c.account_id) WHERE ${access}`, args),
-      db.query(`SELECT d.platform,d.account_id,d.campaign_id,d.ad_id,d.day::text AS day,d.spend,d.impressions,d.clicks,d.lpv,d.conversions,d.revenue,
+      db.query(`SELECT d.platform,d.account_id,d.campaign_id,d.ad_id,d.day::text AS day,d.spend,d.impressions,d.clicks,d.lpv,d.conversions,d.revenue,d.views,
           x.name AS ad,x.thumbnail_url AS thumb,x.format,a.currency
         FROM ad_daily d JOIN ads x ON (d.platform,d.account_id,d.ad_id)=(x.platform,x.account_id,x.id)
         JOIN campaigns c ON (d.platform,d.account_id,d.campaign_id)=(c.platform,c.account_id,c.id)
@@ -61,13 +61,13 @@ export default async function Report({params}) {
   }
   rows = rows.map(r => ({account_id: r.account_id, account: r.account, currency: r.currency, ck: campaignKey(r),
     campaign: r.campaign, objective: objectiveOf(r.objective), day: r.day, spend: r.spend, impressions: r.impressions,
-    reach: r.reach ?? null, clicks: r.clicks, lpv: r.lpv ?? null, conversions: r.conversions ?? null, revenue: r.revenue ?? null}));
+    reach: r.reach ?? null, clicks: r.clicks, lpv: r.lpv ?? null, conversions: r.conversions ?? null, revenue: r.revenue ?? null, views: r.views ?? null}));
   demographicRows = demographicRows.map(r => ({ck: r.ck, currency: r.currency, day: r.day, age: r.age, gender: r.gender,
     spend: r.spend, impressions: r.impressions, clicks: r.clicks}));
   const objectiveByCampaign = new Map(rows.map(r => [r.ck, r.objective]));
   creativeRows = creativeRows.map(r => ({ck: r.ck, currency: r.currency, day: r.day, ad_id: r.ad_id, ad: r.ad, format: r.format,
     thumb: r.thumb, spend: r.spend, impressions: r.impressions, clicks: r.clicks, lpv: r.lpv ?? null,
-    conversions: r.conversions ?? null, revenue: r.revenue ?? null, objective: objectiveByCampaign.get(r.ck) || 'unknown'}));
+    conversions: r.conversions ?? null, revenue: r.revenue ?? null, views: r.views ?? null, objective: objectiveByCampaign.get(r.ck) || 'unknown'}));
   const fresh = accounts.map(a => ({key: String(a.id ?? a.name), name: a.name, status: a.sync_status,
     at: a.last_success ? new Date(a.last_success).toISOString().slice(0,16).replace('T',' ') + ' UTC' : null}));
   return <>
