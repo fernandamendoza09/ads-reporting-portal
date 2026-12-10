@@ -101,8 +101,14 @@ async function sync(id) {
     const between = `segments.date BETWEEN '${w.since}' AND '${w.until}'`;
     const campaignRows = await query(id, `SELECT campaign.id, campaign.name, campaign.advertising_channel_type, segments.date, ${metricCols}
       FROM campaign WHERE ${between}`);
-    const adRows = await query(id, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, campaign.id, segments.date, ${metricCols}
+    const adRows = await query(id, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.video_responsive_ad.videos, ad_group_ad.ad.video_responsive_ad.headlines, ad_group_ad.ad.video_ad.video.asset, campaign.id, segments.date, ${metricCols}
       FROM ad_group_ad WHERE ${between}`);
+    // YouTube video assets give video ads a title and thumbnail. Optional: a failure here must not fail the sync.
+    const videoIds = new Map();
+    try {
+      for (const r of await query(id, "SELECT asset.resource_name, asset.name, asset.youtube_video_asset.youtube_video_id FROM asset WHERE asset.type = 'YOUTUBE_VIDEO'"))
+        videoIds.set(r.asset.resourceName, {youtube: r.asset.youtubeVideoAsset?.youtubeVideoId, name: r.asset.name});
+    } catch (error) { console.error('Google Ads account ' + id + ': video assets unavailable (' + error.message.slice(0, 120) + ')'); }
     const networkRows = await query(id, `SELECT campaign.id, segments.date, segments.ad_network_type, metrics.cost_micros, metrics.impressions, metrics.clicks
       FROM campaign WHERE ${between}`);
 
@@ -116,7 +122,10 @@ async function sync(id) {
     const adMap = new Map();
     const adDaily = adRows.map(r => {
       const ad = r.adGroupAd.ad;
-      adMap.set(ad.id, {id: ad.id, campaign_id: r.campaign.id, name: ad.name || 'Ad ' + ad.id, format: ad.type ?? null});
+      const video = videoIds.get(ad.videoResponsiveAd?.videos?.[0]?.asset ?? ad.videoAd?.video?.asset);
+      adMap.set(ad.id, {id: ad.id, campaign_id: r.campaign.id,
+        name: ad.name || ad.videoResponsiveAd?.headlines?.[0]?.text || video?.name || 'Ad ' + ad.id, format: ad.type ?? null,
+        thumb: video?.youtube ? 'https://img.youtube.com/vi/' + video.youtube + '/hqdefault.jpg' : null});
       return {ad_id: ad.id, campaign_id: r.campaign.id, day: r.segments.date, spend: micros(r.metrics.costMicros),
         impressions: int(r.metrics.impressions), clicks: int(r.metrics.clicks), conversions: int(r.metrics.conversions),
         revenue: String(r.metrics.conversionsValue ?? 0), views: int(r.metrics.videoViews)};
@@ -144,9 +153,9 @@ async function sync(id) {
       SELECT 'google',$1,campaign_id,day,spend,impressions,clicks,conversions,revenue,views FROM jsonb_to_recordset($2)
       AS x(campaign_id text,day date,spend numeric,impressions bigint,clicks bigint,conversions bigint,revenue numeric,views bigint)`,
       [id, JSON.stringify(daily)]);
-    await client.query(`INSERT INTO ads (platform,account_id,id,campaign_id,name,format)
-      SELECT 'google',$1,id,campaign_id,name,format FROM jsonb_to_recordset($2) AS x(id text,campaign_id text,name text,format text)
-      ON CONFLICT (platform,account_id,id) DO UPDATE SET campaign_id=excluded.campaign_id,name=excluded.name,format=excluded.format`,
+    await client.query(`INSERT INTO ads (platform,account_id,id,campaign_id,name,format,thumbnail_url)
+      SELECT 'google',$1,id,campaign_id,name,format,thumb FROM jsonb_to_recordset($2) AS x(id text,campaign_id text,name text,format text,thumb text)
+      ON CONFLICT (platform,account_id,id) DO UPDATE SET campaign_id=excluded.campaign_id,name=excluded.name,format=excluded.format,thumbnail_url=excluded.thumbnail_url`,
       [id, JSON.stringify([...adMap.values()])]);
     await clear('ad_daily');
     await client.query(`INSERT INTO ad_daily (platform,account_id,ad_id,campaign_id,day,spend,impressions,clicks,conversions,revenue,views)
