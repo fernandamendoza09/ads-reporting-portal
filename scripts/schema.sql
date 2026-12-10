@@ -102,3 +102,5 @@ CREATE TABLE IF NOT EXISTS demographic_daily (
   clicks bigint NOT NULL,
   PRIMARY KEY (platform, account_id, campaign_id, day, age, gender)
 );
+ALTER TABLE daily_performance ADD COLUMN IF NOT EXISTS views bigint;
+ALTER TABLE ad_daily ADD COLUMN IF NOT EXISTS views bigint;
