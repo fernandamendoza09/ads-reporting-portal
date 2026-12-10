@@ -33,6 +33,12 @@ async function accessToken() {
 }
 const token = await accessToken();
 
+function detail(result) {
+  const errs = (result.error?.details ?? []).flatMap(d => d.errors ?? []);
+  return errs.map(e => JSON.stringify(e.errorCode ?? {}) + ' ' + (e.message || '') +
+    (e.location?.fieldPathElements ? ' @' + e.location.fieldPathElements.map(f => f.fieldName).join('.') : '')).join('; ').slice(0, 500);
+}
+
 async function query(id, gaql) {
   const url = `https://googleads.googleapis.com/${version}/customers/${id}/googleAds:search`;
   const out = [];
@@ -51,7 +57,8 @@ async function query(id, gaql) {
         result = await res.json();
         if (res.ok) break;
         if (!(res.status >= 500 || res.status === 429)) {
-          throw new Error('Google Ads rejected the request (HTTP ' + res.status + ', ' + (result.error?.status || 'unknown') + ': ' + (result.error?.message || '') + ').');
+          throw new Error('Google Ads rejected the request (HTTP ' + res.status + ', ' + (result.error?.status || 'unknown') + ': ' + (result.error?.message || '') + ')' +
+            (detail(result) ? ' ' + detail(result) : '') + ' [query: ' + gaql.replace(/\s+/g, ' ').slice(0, 160) + ']');
         }
         retry = true;
       } catch (error) {
