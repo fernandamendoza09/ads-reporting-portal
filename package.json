@@ -6,7 +6,8 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "migrate": "node scripts/migrate.mjs",
-    "sync": "node scripts/sync.mjs"
+    "sync": "node scripts/sync.mjs",
+    "sync:google": "node scripts/sync-google-ads.mjs"
   },
   "type": "module",
   "dependencies": {
