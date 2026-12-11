@@ -26,7 +26,7 @@ export default function ProposalPreview({proposal, brand}) {
           <div><dt>Allocated media</dt><dd>{money(allocated)}</dd></div>
           <div data-over={remaining < 0}><dt>{remaining < 0 ? 'Over budget' : 'Unallocated'}</dt><dd>{money(Math.abs(remaining))}</dd></div>
         </dl>
-        {proposal.lines.length ? <div className="scroller"><table><thead><tr>
+        {proposal.lines.length ? <div className="scroller" role="region" aria-label="Media plan budget lines" tabIndex={0}><table><thead><tr>
           {lineFields.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
           {hasEstimates && <th scope="col">Estimated results</th>}
         </tr></thead><tbody>{proposal.lines.map((line,index) => <tr key={index}>
@@ -34,6 +34,7 @@ export default function ProposalPreview({proposal, brand}) {
           {hasEstimates && <td>{line.kpi?.trim() && isResultsRange(line.resultsMin, line.resultsMax)
             ? `${number.format(Number(line.resultsMin))}–${number.format(Number(line.resultsMax))}` : '—'}</td>}
         </tr>)}</tbody></table></div> : <p>No media allocations yet.</p>}
+        {proposal.lines.length > 0 && <p className="proposal-table-hint"><small>Swipe the table to see all budget columns.</small></p>}
         {hasEstimates && <p><small>Estimated results are planning forecasts. Actual delivery may vary.</small></p>}
       </section>
       {proposal.lines.length > 0 && <div className="proposal-splits">

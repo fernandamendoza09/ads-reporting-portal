@@ -120,6 +120,7 @@
   border-radius:16px;
   padding:clamp(22px,6vw,68px);
   display:grid;
+  grid-template-columns:minmax(0,1fr);
   gap:clamp(24px,4vw,44px);
 }
 .proposal-preview-head {
@@ -172,7 +173,7 @@
 .proposal-media .proposal-budget-summary { margin:12px 0 20px; }
 .proposal-media .proposal-budget-summary div { background:#f3f6f0; }
 .proposal-media .proposal-budget-summary [data-over="true"] dd { color:#a32828; }
-.proposal-preview .scroller { border:1px solid var(--line); border-radius:10px; }
+.proposal-preview .scroller { max-width:100%; border:1px solid var(--line); border-radius:10px; }
 .proposal-preview table { font-variant-numeric:tabular-nums; }
 .proposal-preview th,.proposal-preview td { padding:12px 14px; }
 .proposal-preview th { background:#edf2eb; color:var(--text); font-size:.78rem; }
@@ -192,7 +193,14 @@
 .proposal-splits dt { overflow-wrap:anywhere; }
 .proposal-splits dd { margin:0; white-space:nowrap; font-variant-numeric:tabular-nums; }
 
-@media (max-width:600px) {
+.proposal-table-hint { display:none; }
+@media screen and (max-width:600px) {
+  main.frame:has(.proposal-preview) { width:calc(100% - 24px); }
+  .proposal-preview { padding:14px; gap:22px; }
+  .proposal-preview-head { padding:18px 14px; }
+  .proposal-preview-head h1 { font-size:clamp(1.8rem,8vw,2.25rem); }
+  .proposal-brand { gap:6px 12px; margin-bottom:18px; }
+  .proposal-table-hint { display:block; margin:6px 0 0; }
   .proposal-preview th,.proposal-preview td { padding:9px; }
   .proposal-splits,.proposal-budget-summary { grid-template-columns:1fr; }
 }
