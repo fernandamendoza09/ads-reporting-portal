@@ -19,7 +19,8 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
   const [nextKey, setNextKey] = useState(initial?.lines.length ?? 0);
   const [keys, setKeys] = useState(() => (initial?.lines ?? []).map((_, index) => index));
   const allocated = proposal.lines.reduce((sum, line) => sum + (cents(line.budget) ?? 0), 0);
-  const remaining = (cents(proposal.budget) ?? 0) - allocated;
+  const total = cents(proposal.budget) ?? 0;
+  const remaining = total - allocated;
   const formatter = new Intl.NumberFormat('en', {style:'currency', currency:proposal.currency, currencyDisplay:'code'});
   const money = amount => formatter.format(amount / 100);
   const update = (key, value) => setProposal(current => ({...current, [key]:value}));
@@ -58,13 +59,20 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
     </div>
     {preview ? <article className="proposal-preview panel">
       <div className="proposal-preview-head">
-        <span className="eyebrow">{brand} · Advertising proposal</span>
+        <div className="proposal-brand">
+          <span className="proposal-wordmark"><span aria-hidden="true">✦</span>{brand}</span>
+          <span className="proposal-document-type">Advertising proposal</span>
+        </div>
         <h1>{proposal.title || 'Untitled proposal'}</h1>
         <p>{[proposal.artist, [proposal.start, proposal.end].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}</p>
       </div>
       {proposal.objective && <section><h2>Campaign strategy</h2><p className="proposal-copy">{proposal.objective}</p></section>}
-      <section><h2>Media budget</h2><strong className="proposal-total">{money(cents(proposal.budget) ?? 0)}</strong>
-        {remaining !== 0 && <p>{remaining < 0 ? 'Over budget' : 'Available to allocate'} · {money(Math.abs(remaining))}</p>}
+      <section className="proposal-media"><h2>Media plan</h2>
+        <dl className="proposal-budget-summary">
+          <div><dt>Total budget</dt><dd>{money(total)}</dd></div>
+          <div><dt>Allocated media</dt><dd>{money(allocated)}</dd></div>
+          <div data-over={remaining < 0}><dt>{remaining < 0 ? 'Over budget' : 'Unallocated'}</dt><dd>{money(Math.abs(remaining))}</dd></div>
+        </dl>
         {proposal.lines.length ? <div className="scroller"><table><thead><tr>
           {lineFields.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
         </tr></thead><tbody>{proposal.lines.map((line,index) => <tr key={keys[index]}>
@@ -97,7 +105,11 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
             value={line[key]} onChange={e => changeLine(index,key,e.target.value)}/></label>)}</div>
           <button type="button" className="secondary" onClick={() => removeLine(index)}>Remove line {index + 1}</button>
         </fieldset>)}
-        <p aria-live="polite">Allocated {money(allocated)} · {remaining < 0 ? 'Over budget' : 'Unallocated'} {money(Math.abs(remaining))}</p>
+        <dl className="proposal-budget-summary" aria-live="polite">
+          <div><dt>Total budget</dt><dd>{money(total)}</dd></div>
+          <div><dt>Allocated media</dt><dd>{money(allocated)}</dd></div>
+          <div data-over={remaining < 0}><dt>{remaining < 0 ? 'Over budget' : 'Unallocated'}</dt><dd>{money(Math.abs(remaining))}</dd></div>
+        </dl>
       </section>
       <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save proposal'}</button>
       <p role="status">{status}</p>

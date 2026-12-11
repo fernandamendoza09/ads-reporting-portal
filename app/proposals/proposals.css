@@ -76,13 +76,27 @@
   border-radius:8px;
   resize:vertical;
 }
-.proposal-controls + form p[aria-live] {
-  margin:18px 0 0;
-  padding:12px 14px;
-  border-left:2px solid var(--accent);
-  background:var(--bg);
-  font-variant-numeric:tabular-nums;
+.proposal-budget-summary {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:1px;
+  background:var(--line);
+  border:1px solid var(--line);
+  border-radius:12px;
+  overflow:hidden;
+  margin:22px 0 0;
 }
+.proposal-budget-summary div { background:var(--panel); padding:14px clamp(10px,2.5vw,22px); }
+.proposal-budget-summary dt { color:var(--muted); font-size:.78rem; font-weight:650; }
+.proposal-budget-summary dd {
+  margin:4px 0 0;
+  font-size:clamp(1rem,2.4vw,1.65rem);
+  font-weight:720;
+  letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.proposal-budget-summary [data-over="true"] dd { color:#ff9a93; }
 
 .proposal-preview {
   color-scheme:light;
@@ -98,25 +112,43 @@
   gap:clamp(24px,4vw,44px);
 }
 .proposal-preview-head {
+  background:#151a17;
+  color:#f7faf5;
+  border-radius:12px;
+  padding:clamp(20px,5vw,48px);
   border-top:5px solid var(--accent);
-  border-bottom:1px solid var(--line);
-  padding:clamp(18px,3vw,32px) 0;
 }
-.proposal-preview-head .eyebrow {
-  display:block;
-  margin:0;
-  color:var(--muted);
-  font-size:.73rem;
-  font-weight:750;
-  letter-spacing:.13em;
+.proposal-brand {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-bottom:clamp(22px,5vw,48px);
+}
+.proposal-wordmark {
+  display:inline-flex;
+  gap:9px;
+  align-items:center;
+  font-size:.98rem;
+  font-weight:740;
+  letter-spacing:-.02em;
+}
+.proposal-wordmark span { color:var(--accent); font-size:1.3rem; }
+.proposal-document-type {
+  color:#c6d0c6;
+  font-size:.7rem;
+  font-weight:650;
+  letter-spacing:.12em;
   text-transform:uppercase;
 }
 .proposal-preview-head h1 {
-  margin-top:12px;
-  font-size:clamp(2.2rem,6vw,4.7rem);
+  margin:0;
+  font-size:clamp(2.25rem,5.8vw,4.5rem);
+  line-height:1.08;
   overflow-wrap:anywhere;
 }
-.proposal-preview-head p { margin:10px 0 0; font-size:.95rem; }
+.proposal-preview-head p { margin:12px 0 0; font-size:.95rem; color:#c6d0c6; }
 .proposal-preview h2 { margin:0 0 9px; font-size:1rem; letter-spacing:-.01em; }
 .proposal-copy {
   white-space:pre-wrap;
@@ -126,13 +158,9 @@
   max-width:75ch;
   margin:0;
 }
-.proposal-total {
-  display:block;
-  font-size:clamp(1.8rem,4vw,2.7rem);
-  letter-spacing:-.045em;
-  margin-bottom:14px;
-  font-variant-numeric:tabular-nums;
-}
+.proposal-media .proposal-budget-summary { margin:12px 0 20px; }
+.proposal-media .proposal-budget-summary div { background:#f3f6f0; }
+.proposal-media .proposal-budget-summary [data-over="true"] dd { color:#a32828; }
 .proposal-preview .scroller { border:1px solid var(--line); border-radius:10px; }
 .proposal-preview table { font-variant-numeric:tabular-nums; }
 .proposal-preview th,.proposal-preview td { padding:12px 14px; }
@@ -155,14 +183,17 @@
 
 @media (max-width:600px) {
   .proposal-preview th,.proposal-preview td { padding:9px; }
-  .proposal-splits { grid-template-columns:1fr; }
+  .proposal-splits,.proposal-budget-summary { grid-template-columns:1fr; }
 }
 @media print {
   body:has(.proposal-preview) { color-scheme:light; background:white; color:black; }
   body:has(.proposal-preview) > header,.proposal-heading,.proposal-drafts,.proposal-controls { display:none; }
   body:has(.proposal-preview) .frame { width:100%; padding:0; }
   .proposal-preview { padding:0; border:0; background:white; gap:22px; }
-  .proposal-preview-head { padding:14px 0; border-top-color:#444; }
+  .proposal-preview-head { padding:14px 0; border:0; border-bottom:2px solid #373f37; border-radius:0; background:white; color:#182119; }
+  .proposal-brand { margin-bottom:14px; }
+  .proposal-wordmark span,.proposal-document-type,.proposal-preview-head p { color:#4f5b53; }
+  .proposal-budget-summary { grid-template-columns:repeat(3,minmax(0,1fr)); break-inside:avoid; }
   .proposal-preview-head h1 { font-size:2.5rem; }
   .proposal-preview .scroller { overflow:visible; }
   .proposal-preview table { table-layout:fixed; }
