@@ -110,3 +110,14 @@ CREATE TABLE IF NOT EXISTS ads_proposals (
   data jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS ads_proposal_shares (
+  token text PRIMARY KEY,
+  proposal_id bigint NOT NULL REFERENCES ads_proposals(id) ON DELETE CASCADE,
+  data jsonb NOT NULL,
+  accepted_at timestamptz,
+  accepted_by text,
+  revoked_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ads_proposal_active_share
+  ON ads_proposal_shares(proposal_id) WHERE revoked_at IS NULL;
