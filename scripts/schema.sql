@@ -104,3 +104,9 @@ CREATE TABLE IF NOT EXISTS demographic_daily (
 );
 ALTER TABLE daily_performance ADD COLUMN IF NOT EXISTS views bigint;
 ALTER TABLE ad_daily ADD COLUMN IF NOT EXISTS views bigint;
+
+CREATE TABLE IF NOT EXISTS ads_proposals (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  data jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
