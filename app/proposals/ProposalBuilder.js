@@ -2,17 +2,16 @@
 
 import {useState, useTransition} from 'react';
 import {useRouter} from 'next/navigation';
-import {allocation, cents, currencies, isResultsRange} from '../../lib/proposals';
-import {saveProposal} from './actions';
+import {cents, currencies} from '../../lib/proposals';
+import {saveProposal, createShare, revokeShare} from './actions';
+import ProposalPreview, {lineFields} from './ProposalPreview';
 
 const empty = {title:'', artist:'', objective:'', currency:'USD', budget:'', start:'', end:'', lines:[]};
 const emptyLine = {territory:'', platform:'', phase:'', format:'', kpi:'', budget:'', resultsMin:'', resultsMax:''};
-const lineFields = [['territory','Territory'],['platform','Platform'],['phase','Phase'],['format','Format'],['kpi','KPI'],['budget','Budget']];
 const countProps = {inputMode:'numeric', pattern:'[0-9]{1,12}', maxLength:12};
-const number = new Intl.NumberFormat('en');
 const moneyProps = {inputMode:'decimal', pattern:'[0-9]{1,9}([.][0-9]{1,2})?', maxLength:12};
 
-export default function ProposalBuilder({initial, proposalId, brand}) {
+export default function ProposalBuilder({initial, proposalId, brand, share}) {
   const router = useRouter();
   const [proposal, setProposal] = useState(initial ?? empty);
   const [preview, setPreview] = useState(false);
@@ -20,7 +19,6 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
   const [pending, startTransition] = useTransition();
   const [nextKey, setNextKey] = useState(initial?.lines.length ?? 0);
   const [keys, setKeys] = useState(() => (initial?.lines ?? []).map((_, index) => index));
-  const hasEstimates = proposal.lines.some(line => line.kpi?.trim() && isResultsRange(line.resultsMin, line.resultsMax));
   const allocated = proposal.lines.reduce((sum, line) => sum + (cents(line.budget) ?? 0), 0);
   const total = cents(proposal.budget) ?? 0;
   const remaining = total - allocated;
@@ -54,44 +52,51 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
       }
     });
   }
+  const [shareStatus, setShareStatus] = useState('');
+  const [sharePending, startShare] = useTransition();
+  function changeShare(action, value) {
+    setShareStatus('');
+    startShare(async () => {
+      try {
+        const result = await action(value);
+        if (result.error) return setShareStatus(result.error);
+        router.refresh();
+      } catch {
+        setShareStatus('Could not update the client link. Please try again.');
+      }
+    });
+  }
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(new URL('/proposals?share=' + share.token, window.location.origin).href);
+      setShareStatus('Client link copied.');
+    } catch {
+      setShareStatus('Open the client view and copy its address.');
+    }
+  }
   return <>
     <div className="toolbar proposal-controls">
       <button type="button" className={preview ? 'secondary' : ''} aria-pressed={!preview} onClick={() => setPreview(false)}>Budget builder</button>
       <button type="button" className={preview ? '' : 'secondary'} aria-pressed={preview} onClick={() => setPreview(true)}>Client preview</button>
       {preview && <button type="button" className="secondary" onClick={() => window.print()}>Print / Save as PDF</button>}
     </div>
-    {preview ? <article className="proposal-preview panel">
-      <div className="proposal-preview-head">
-        <div className="proposal-brand">
-          <span className="proposal-wordmark"><span aria-hidden="true">✦</span>{brand}</span>
-          <span className="proposal-document-type">Advertising proposal</span>
+    <section className="panel proposal-controls" aria-label="Client sharing">
+      <h2>Client sharing</h2>
+      {share ? <>
+        <p>{share.acceptedAt ? `Accepted by ${share.acceptedBy} on ${new Intl.DateTimeFormat('en', {dateStyle:'medium', timeZone:'America/Mexico_City'}).format(new Date(share.acceptedAt))}.` : 'Awaiting client acceptance.'}</p>
+        <div className="toolbar">
+          <button type="button" onClick={copyLink}>Copy client link</button>
+          <a className="button secondary" target="_blank" rel="noreferrer" href={'/proposals?share=' + share.token}>Open client view</a>
+          <button type="button" className="secondary" disabled={sharePending} onClick={() => changeShare(revokeShare, share.token)}>Revoke link</button>
         </div>
-        <h1>{proposal.title || 'Untitled proposal'}</h1>
-        <p>{[proposal.artist, [proposal.start, proposal.end].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}</p>
-      </div>
-      {proposal.objective && <section><h2>Campaign strategy</h2><p className="proposal-copy">{proposal.objective}</p></section>}
-      <section className="proposal-media"><h2>Media plan</h2>
-        <dl className="proposal-budget-summary">
-          <div><dt>Total budget</dt><dd>{money(total)}</dd></div>
-          <div><dt>Allocated media</dt><dd>{money(allocated)}</dd></div>
-          <div data-over={remaining < 0}><dt>{remaining < 0 ? 'Over budget' : 'Unallocated'}</dt><dd>{money(Math.abs(remaining))}</dd></div>
-        </dl>
-        {proposal.lines.length ? <div className="scroller"><table><thead><tr>
-          {lineFields.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
-          {hasEstimates && <th scope="col">Estimated results</th>}
-        </tr></thead><tbody>{proposal.lines.map((line,index) => <tr key={keys[index]}>
-          {lineFields.map(([key]) => <td key={key}>{key === 'budget' ? money(cents(line.budget) ?? 0) : line[key] || '—'}</td>)}
-          {hasEstimates && <td>{line.kpi?.trim() && isResultsRange(line.resultsMin, line.resultsMax)
-            ? `${number.format(Number(line.resultsMin))}–${number.format(Number(line.resultsMax))}` : '—'}</td>}
-        </tr>)}</tbody></table></div> : <p>No media allocations yet.</p>}
-        {hasEstimates && <p><small>Estimated results are planning forecasts. Actual delivery may vary.</small></p>}
-      </section>
-      {proposal.lines.length > 0 && <div className="proposal-splits">
-        {lineFields.slice(0,3).map(([key,label]) => <section key={key}><h2>By {label.toLowerCase()}</h2>
-          <dl>{allocation(proposal.lines,key).map(([name,amount]) => <div key={name}><dt>{name}</dt><dd>{money(amount)}</dd></div>)}</dl>
-        </section>)}
-      </div>}
-    </article> : <form onSubmit={save}>
+        <p><small>This link shows the saved version from when it was created. To share edits, save the proposal and create a new link after revoking this one.</small></p>
+      </> : <>
+        <p>{proposalId ? 'Anyone with the link can view and accept a copy of the last saved version.' : 'Save the proposal to create a client link.'}</p>
+        {proposalId && <button type="button" disabled={sharePending || pending} onClick={() => changeShare(createShare, proposalId)}>Create client link</button>}
+      </>}
+      <p role="status">{shareStatus}</p>
+    </section>
+    {preview ? <ProposalPreview proposal={proposal} brand={brand}/> : <form onSubmit={save}>
       <section className="panel fields">
         <h2>Campaign details</h2>
         <div className="proposal-fields">
