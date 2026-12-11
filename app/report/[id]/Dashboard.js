@@ -1,5 +1,5 @@
 'use client';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {METRICS, OBJECTIVES, sum, fmtInt, fmtPct, fmtMoney} from '../../../lib/metrics';
 
 const COLORS = ['#5eead4', '#7cc4ff', '#ff9f7a', '#c59bff', '#ffd166'];
@@ -14,14 +14,23 @@ const short = v => v == null ? '' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 
 
 function Tip({tip}) {
   if (!tip) return null;
-  return <div className="tip" style={{left: tip.x + '%'}}><strong>{tip.title}</strong>
+  return <div className="tip" style={{'--tip-x': tip.x + '%'}}><strong>{tip.title}</strong>
     {tip.lines.map(([label, value, color]) => <div key={label}><i style={{background: color}}/>{label}<b>{value}</b></div>)}</div>;
 }
 
 // One responsive SVG chart: optional bars (left axis) and lines (own scale). Hover shows a crosshair and tooltip.
 function Chart({days, bars, lines}) {
   const [hover, setHover] = useState(null);
-  const W = 640, H = 220, L = 46, R = 46, T = 12, B = 24;
+  const chart = useRef(null);
+  const [width, setWidth] = useState(640);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(Math.max(220, Math.min(640, Math.round(entry.contentRect.width))));
+    });
+    observer.observe(chart.current);
+    return () => observer.disconnect();
+  }, []);
+  const W = width, H = width < 400 ? 175 : 220, L = 46, R = 46, T = 12, B = 24;
   const n = days.length;
   const x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1));
   const slot = (W - L - R) / Math.max(n, 1);
@@ -38,11 +47,11 @@ function Chart({days, bars, lines}) {
     const px = (e.clientX - box.left) / box.width * W;
     setHover(Math.min(n - 1, Math.max(0, Math.round((px - L) / ((W - L - R) / Math.max(n - 1, 1))))));
   }
-  const tip = hover == null ? null : {x: x(hover) / W * 100, title: days[hover], lines: [
+  const tip = hover == null || hover >= n ? null : {x: x(hover) / W * 100, title: days[hover], lines: [
     ...(bars ? [[bars.name, bars.fmt(bars.values[hover]), bars.color]] : []),
     ...lines.map(l => [l.name, l.fmt(l.values[hover]), l.color])]};
-  return <div className="chart-box">
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={first.name + ' by day'} onMouseMove={move} onMouseLeave={() => setHover(null)}>
+  return <div className="chart-box" ref={chart}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={first.name + ' by day'} onPointerMove={e => e.pointerType === 'mouse' && move(e)} onClick={move} onPointerLeave={e => e.pointerType === 'mouse' && setHover(null)}>
       {[0, .5, 1].map(f => <g key={f}><line x1={L} x2={W - R} y1={T + (H - T - B) * f} y2={T + (H - T - B) * f} className="grid"/>
         <text x={L - 6} y={T + (H - T - B) * f + 4} textAnchor="end">{fmtAxis(axisMax * (1 - f))}</text></g>)}
       {bars && bars.values.map((v, i) => <rect key={i} x={x(i) - slot * .32} width={slot * .64} y={yb(v)} height={H - B - yb(v)}
@@ -50,9 +59,9 @@ function Chart({days, bars, lines}) {
       {lines.map((l, k) => <g key={l.name}>
         {lines.length + (bars ? 1 : 0) > 1 && k === 0 && bars && <text x={W - R + 6} y={T + 8}>{l.axis(lineMax[k])}</text>}
         <path d={l.values.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yl(v, k).toFixed(1)).join('')} fill="none" stroke={l.color} strokeWidth="2.5"/>
-        {hover != null && <circle cx={x(hover)} cy={yl(l.values[hover], k)} r="4.5" fill={l.color}/>}</g>)}
-      {hover != null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="cross"/>}
-      {days.map((d, i) => (i % Math.ceil(n / 7) === 0) && <text key={d} x={x(i)} y={H - 6} textAnchor="middle">{d.slice(5)}</text>)}
+        {tip && <circle cx={x(hover)} cy={yl(l.values[hover], k)} r="4.5" fill={l.color}/>}</g>)}
+      {tip && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="cross"/>}
+      {days.map((d, i) => (i % Math.ceil(n / (W < 400 ? 4 : 7)) === 0) && <text key={d} x={x(i)} y={H - 6} textAnchor="middle">{d.slice(5)}</text>)}
     </svg><Tip tip={tip}/></div>;
 }
 
@@ -93,10 +102,10 @@ function Heatmap({rows, metric, currency}) {
   const cells = Array(dow(daily[0][0])).fill(null).concat(daily);
   while (cells.length % 7) cells.push(null);
   return <div><div className="heat">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <small key={i}>{d}</small>)}
-    {cells.map((c, i) => c ? <button type="button" key={i} className="cell" onMouseEnter={() => setHover(c)} onFocus={() => setHover(c)}
+    {cells.map((c, i) => c ? <button type="button" key={i} className="cell" onMouseEnter={() => setHover(c)} onClick={() => setHover(c)} onFocus={() => setHover(c)}
       style={{background: `color-mix(in srgb, #c59bff ${Math.round(8 + (c[1] ?? 0) / max * 92)}%, var(--bg))`}}
       aria-label={c[0] + ' ' + METRICS[metric].fmt(c[1], currency)}/> : <span key={i}/>)}</div>
-    <p className="heat-read">{hover ? hover[0] + ' · ' + METRICS[metric].label + ' ' + METRICS[metric].fmt(hover[1], currency) : 'Hover a day to see ' + METRICS[metric].label.toLowerCase()}</p></div>;
+    <p className="heat-read">{hover ? hover[0] + ' · ' + METRICS[metric].label + ' ' + METRICS[metric].fmt(hover[1], currency) : 'Select a day to see ' + METRICS[metric].label.toLowerCase()}</p></div>;
 }
 
 export default function Dashboard({rows, platformRows, creativeRows, demographicRows = [], admin = false}) {
@@ -170,7 +179,7 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
   const detail = activeCampaign && filtered[0];
   const heatKey = cfg.kpis.includes(heatMetric) ? heatMetric : resultKey;
 
-  return <>
+  return <div className="report-dashboard">
     <div className="panel filters">
       <label>Date range<select value={range} onChange={e => setRange(e.target.value)}>
         <option value="all">All dates</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="custom">Custom…</option></select></label>
@@ -221,8 +230,9 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
         <option value="impressions">Impressions</option><option value="clicks">Link clicks</option><option value="spend">Spend</option></select></div>
       <Demographics rows={demographics} metric={demoMetric} currency={currency}/></section></div>
 
-    {!activeCampaign && table.length > 2 && <section className="panel table-panel"><h2>Campaign breakdown <small>· click a row for detail</small></h2>
-      <div className="scroller"><table><thead><tr>{th('campaign', 'Campaign')}{admin && th('account', 'Account')}
+    {!activeCampaign && table.length > 2 && <section className="panel table-panel"><h2>Campaign breakdown <small>· select a row for details</small></h2>
+      <p className="report-scroll-hint">Swipe the table to see more metrics.</p>
+      <div className="scroller" tabIndex={0} role="region" aria-label="Campaign breakdown metrics"><table><thead><tr>{th('campaign', 'Campaign')}{admin && th('account', 'Account')}
         {cfg.columns.map(k => th(k, METRICS[k].label))}</tr></thead><tbody>
         {table.map(({key, t, item}) => <tr key={key} className="click" tabIndex={0} onClick={() => pick(key)}
           onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), pick(key))}>
@@ -239,5 +249,5 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
           <dl>{cardKeys.slice(0, 4).map(k => <div key={k}><dt>{METRICS[k].label}</dt><dd>{show(k, c.t, currency)}</dd></div>)}</dl></div>
       </article>)}</div> : <p>No creative data synced for this selection yet.</p>}</section>
     </>}
-  </>;
+  </div>;
 }
