@@ -14,7 +14,7 @@ export default async function Home({searchParams}) {
     releases = result.rows;
   }
   return <><div className="intro"><h1>Release reports</h1><p>Paid media performance by artist and release.</p></div>
-    {user ? <><div className="toolbar">{user.admin && <a className="button" href="/admin">Manage reports</a>}
+    {user ? <><div className="toolbar">{user.admin && <><a className="button" href="/admin">Manage reports</a><a className="button secondary" href="/proposals">Ads Proposals</a></>}
       <form action={logout}><button className="secondary">Sign out</button></form></div>
       {releases.length === 0 && <p>No releases have been assigned yet.</p>}
       {releases.map((item) => <a className="panel report-link" key={item.id} href={'/report/' + item.id}><span>{item.artist}</span><strong>{item.title} ↗</strong></a>)}
