@@ -16,6 +16,9 @@
   margin-bottom:20px;
 }
 .proposal-drafts a {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
   color:var(--muted);
   text-decoration:none;
   font-size:.85rem;
@@ -24,6 +27,14 @@
   border-radius:8px;
 }
 .proposal-drafts a:hover,.proposal-drafts a[aria-current] { color:var(--text); border-color:var(--accent); }
+.proposal-approved {
+  color:var(--accent);
+  border:1px solid currentColor;
+  border-radius:999px;
+  padding:2px 7px;
+  font-size:.72rem;
+  font-weight:650;
+}
 .proposal-controls {
   gap:5px;
   margin:8px 0 20px;

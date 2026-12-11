@@ -12,7 +12,14 @@ export default async function Proposals({searchParams}) {
   const {id, share: token, invalid} = await searchParams;
   if (typeof token === 'string') return <SharedProposal token={token} invalid={invalid}/>;
   if (!(await identity())?.admin) notFound();
-  const {rows} = await db.query("SELECT id::text, data->>'title' AS title, data->>'artist' AS artist FROM ads_proposals ORDER BY updated_at DESC");
+  const {rows} = await db.query(`
+    SELECT p.id::text, p.data->>'title' AS title, p.data->>'artist' AS artist,
+      EXISTS (
+        SELECT 1 FROM ads_proposal_shares s
+        WHERE s.proposal_id=p.id AND s.accepted_at IS NOT NULL AND s.data=p.data
+      ) AS approved
+    FROM ads_proposals p ORDER BY p.updated_at DESC
+  `);
   const selected = rows.some(proposal => proposal.id === id)
     ? (await db.query('SELECT data FROM ads_proposals WHERE id=$1', [id])).rows[0]?.data
     : null;
@@ -27,7 +34,9 @@ export default async function Proposals({searchParams}) {
     </div>
     {rows.length > 0 && <nav className="proposal-drafts" aria-label="Saved proposals">
       {rows.map(proposal => <a key={proposal.id} href={'/proposals?id=' + proposal.id}
-        aria-current={proposal.id === id ? 'page' : undefined}>{proposal.artist} · {proposal.title}</a>)}
+        aria-current={proposal.id === id ? 'page' : undefined}><span>{proposal.artist} · {proposal.title}</span>
+        {proposal.approved && <span className="proposal-approved">Approved</span>}
+      </a>)}
     </nav>}
     <ProposalBuilder key={selected ? id : 'new'} initial={selected} share={share} proposalId={selected ? id : null}
       brand={process.env.BRAND_NAME || 'Pulsar Agency'}/>
