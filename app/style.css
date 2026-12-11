@@ -56,7 +56,7 @@ thead th{color:var(--muted);white-space:nowrap}
 .chart-box text{fill:var(--muted);font-size:10px}
 .grid{stroke:var(--line);stroke-dasharray:3 4}
 .cross{stroke:var(--muted);stroke-dasharray:2 3}
-.tip{position:absolute;top:0;transform:translateX(-50%);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:.78rem;pointer-events:none;white-space:nowrap;z-index:2;display:grid;gap:2px}
+.tip{position:absolute;top:0;left:var(--tip-x);transform:translateX(-50%);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:.78rem;pointer-events:none;white-space:nowrap;z-index:2;display:grid;gap:2px}
 .tip div{display:flex;align-items:center;gap:6px;color:var(--muted)}.tip b{color:var(--text);margin-left:auto;padding-left:10px}
 .tip i{width:8px;height:8px;border-radius:50%}
 .funnel{display:grid;gap:8px}
@@ -93,3 +93,29 @@ tr.click{cursor:pointer}tr.click:hover,tr.click:focus{background:#16161a;outline
 .demo-bars{height:150px;display:flex;align-items:end;justify-content:center;gap:2px;border-bottom:1px solid var(--line)}
 .demo-bar{width:30%;max-width:16px;border-radius:3px 3px 0 0;min-height:1px}
 .demo-col:hover .demo-bar{filter:brightness(1.2)}
+
+.report-scroll-hint{display:none}
+@media(max-width:600px){
+  .frame:has(.report-dashboard){width:calc(100% - 24px)}
+  .report-intro{padding:24px 0 16px;overflow-wrap:anywhere}
+  .report-intro h1{font-size:clamp(1.9rem,8vw,2.8rem)}
+  .report-dashboard .panel{padding:12px}
+  .report-dashboard .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .report-dashboard input,.report-dashboard select{max-width:100%;min-height:44px;font-size:16px}
+  .report-dashboard .seg button{min-height:44px}
+  .report-dashboard .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .report-dashboard .metric{margin-bottom:0;overflow-wrap:anywhere}
+  .report-dashboard .metric strong{font-size:clamp(1.05rem,5vw,1.4rem)}
+  .report-dashboard .grid2{grid-template-columns:minmax(0,1fr);gap:0}
+  .report-dashboard .metrics + .grid2{margin-top:14px}
+  .report-dashboard .tip{left:auto;right:0;transform:none;max-width:100%;white-space:normal}
+  .report-dashboard .funnel-bar{max-width:100%;gap:6px}
+  .report-dashboard .funnel-bar b{white-space:nowrap}
+  .report-dashboard .demo-legend{flex-wrap:wrap;gap:6px 12px}
+  .report-dashboard .demo-col small{font-size:.66rem}
+  .report-dashboard .gallery{grid-template-columns:minmax(0,1fr)}
+  .report-dashboard .creative-body,.report-dashboard .detail{overflow-wrap:anywhere}
+  .report-dashboard .table-panel th[scope=row]{min-width:150px}
+  .report-dashboard .table-panel td{white-space:nowrap}
+  .report-scroll-hint{display:block;margin:0 0 8px;font-size:.8rem}
+}
