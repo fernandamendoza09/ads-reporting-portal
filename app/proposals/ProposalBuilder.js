@@ -2,12 +2,14 @@
 
 import {useState, useTransition} from 'react';
 import {useRouter} from 'next/navigation';
-import {allocation, cents, currencies} from '../../lib/proposals';
+import {allocation, cents, currencies, isResultsRange} from '../../lib/proposals';
 import {saveProposal} from './actions';
 
 const empty = {title:'', artist:'', objective:'', currency:'USD', budget:'', start:'', end:'', lines:[]};
-const emptyLine = {territory:'', platform:'', phase:'', format:'', kpi:'', budget:''};
+const emptyLine = {territory:'', platform:'', phase:'', format:'', kpi:'', budget:'', resultsMin:'', resultsMax:''};
 const lineFields = [['territory','Territory'],['platform','Platform'],['phase','Phase'],['format','Format'],['kpi','KPI'],['budget','Budget']];
+const countProps = {inputMode:'numeric', pattern:'[0-9]{1,12}', maxLength:12};
+const number = new Intl.NumberFormat('en');
 const moneyProps = {inputMode:'decimal', pattern:'[0-9]{1,9}([.][0-9]{1,2})?', maxLength:12};
 
 export default function ProposalBuilder({initial, proposalId, brand}) {
@@ -18,6 +20,7 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
   const [pending, startTransition] = useTransition();
   const [nextKey, setNextKey] = useState(initial?.lines.length ?? 0);
   const [keys, setKeys] = useState(() => (initial?.lines ?? []).map((_, index) => index));
+  const hasEstimates = proposal.lines.some(line => line.kpi?.trim() && isResultsRange(line.resultsMin, line.resultsMax));
   const allocated = proposal.lines.reduce((sum, line) => sum + (cents(line.budget) ?? 0), 0);
   const total = cents(proposal.budget) ?? 0;
   const remaining = total - allocated;
@@ -75,9 +78,13 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
         </dl>
         {proposal.lines.length ? <div className="scroller"><table><thead><tr>
           {lineFields.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
+          {hasEstimates && <th scope="col">Estimated results</th>}
         </tr></thead><tbody>{proposal.lines.map((line,index) => <tr key={keys[index]}>
           {lineFields.map(([key]) => <td key={key}>{key === 'budget' ? money(cents(line.budget) ?? 0) : line[key] || '—'}</td>)}
+          {hasEstimates && <td>{line.kpi?.trim() && isResultsRange(line.resultsMin, line.resultsMax)
+            ? `${number.format(Number(line.resultsMin))}–${number.format(Number(line.resultsMax))}` : '—'}</td>}
         </tr>)}</tbody></table></div> : <p>No media allocations yet.</p>}
+        {hasEstimates && <p><small>Estimated results are planning forecasts. Actual delivery may vary.</small></p>}
       </section>
       {proposal.lines.length > 0 && <div className="proposal-splits">
         {lineFields.slice(0,3).map(([key,label]) => <section key={key}><h2>By {label.toLowerCase()}</h2>
@@ -102,7 +109,12 @@ export default function ProposalBuilder({initial, proposalId, brand}) {
           <legend>Budget line {index + 1}</legend>
           <div className="proposal-fields">{lineFields.map(([key,label]) => <label key={key}>{label}<input
             {...(key === 'budget' ? moneyProps : {maxLength:100})} required={['territory','platform','phase','budget'].includes(key)}
-            value={line[key]} onChange={e => changeLine(index,key,e.target.value)}/></label>)}</div>
+            value={line[key]} onChange={e => changeLine(index,key,e.target.value)}/></label>)}
+            <label>Estimated results · low<input {...countProps} value={line.resultsMin ?? ''}
+              onChange={e => changeLine(index,'resultsMin',e.target.value)}/></label>
+            <label>Estimated results · high<input {...countProps} value={line.resultsMax ?? ''}
+              onChange={e => changeLine(index,'resultsMax',e.target.value)}/></label>
+          </div>
           <button type="button" className="secondary" onClick={() => removeLine(index)}>Remove line {index + 1}</button>
         </fieldset>)}
         <dl className="proposal-budget-summary" aria-live="polite">
