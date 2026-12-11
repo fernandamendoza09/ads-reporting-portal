@@ -1,0 +1,29 @@
+import {notFound} from 'next/navigation';
+import {identity} from '../../lib/auth';
+import db from '../../lib/db.mjs';
+import ProposalBuilder from './ProposalBuilder';
+import './proposals.css';
+
+export const metadata = {title: 'Ads Proposals'};
+export const dynamic = 'force-dynamic';
+
+export default async function Proposals({searchParams}) {
+  if (!(await identity())?.admin) notFound();
+  const {id} = await searchParams;
+  const {rows} = await db.query("SELECT id::text, data->>'title' AS title, data->>'artist' AS artist FROM ads_proposals ORDER BY updated_at DESC");
+  const selected = rows.some(proposal => proposal.id === id)
+    ? (await db.query('SELECT data FROM ads_proposals WHERE id=$1', [id])).rows[0]?.data
+    : null;
+  return <>
+    <div className="intro proposal-heading">
+      <div><a href="/">← Release reports</a><h1>Ads Proposals</h1></div>
+      <a className="button secondary" href="/proposals">New proposal</a>
+    </div>
+    {rows.length > 0 && <nav className="proposal-drafts" aria-label="Saved proposals">
+      {rows.map(proposal => <a key={proposal.id} href={'/proposals?id=' + proposal.id}
+        aria-current={proposal.id === id ? 'page' : undefined}>{proposal.artist} · {proposal.title}</a>)}
+    </nav>}
+    <ProposalBuilder key={selected ? id : 'new'} initial={selected} proposalId={selected ? id : null}
+      brand={process.env.BRAND_NAME || 'Pulsar Agency'}/>
+  </>;
+}
