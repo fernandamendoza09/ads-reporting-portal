@@ -27,6 +27,18 @@ export default function ListenPage() {
 
       <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} />
 
+      {pixelId && (
+        <noscript>
+          <img
+            height="1"
+            width="1"
+            style={{display: 'none'}}
+            src={`https://www.facebook.com/tr?id=${encodeURIComponent(pixelId)}&ev=PageView&noscript=1`}
+            alt=""
+          />
+        </noscript>
+      )}
+
       <p className={styles.note}>
         This page measures playback in the embedded player. Spotify determines its official stream counts independently.
       </p>
