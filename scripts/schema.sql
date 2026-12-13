@@ -121,3 +121,13 @@ CREATE TABLE IF NOT EXISTS ads_proposal_shares (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ads_proposal_active_share
   ON ads_proposal_shares(proposal_id) WHERE revoked_at IS NULL;
+
+
+CREATE TABLE IF NOT EXISTS qualified_listens (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  event_key text NOT NULL UNIQUE,
+  track_uri text NOT NULL,
+  track_title text,
+  qualified_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS qualified_listens_track_time ON qualified_listens (track_uri, qualified_at DESC);
