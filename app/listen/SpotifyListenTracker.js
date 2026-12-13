@@ -37,13 +37,14 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       }).then((response) => {
         if (!response.ok) throw new Error('HTTP ' + response.status);
         if (showAdminCounter) setMessage('Qualified listen saved.');
+        // The database is the source of record; Meta only mirrors saved events.
+        if (pixelId && typeof window.fbq === 'function') {
+          window.fbq('trackCustom', 'QualifiedListen30s', {track_uri: uri, listen_threshold_seconds: 30});
+        }
       }).catch((error) => {
         console.warn('Qualified listen could not be stored:', error);
         if (showAdminCounter) setMessage('30 seconds reached, but the listen could not be saved.');
       });
-      if (pixelId && typeof window.fbq === 'function') {
-        window.fbq('trackCustom', 'QualifiedListen30s', {track_uri: uri, listen_threshold_seconds: 30});
-      }
     };
 
     const accruePlayback = (now) => {
@@ -74,7 +75,8 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       const now = performance.now();
       accruePlayback(now);
       const uri = event?.data?.playingURI || '';
-      if (uri && uri !== activeUri) resetTrack(uri, now);
+      // A repeated start of the same track is a new playback session.
+      if (uri && (uri !== activeUri || eventSent)) resetTrack(uri, now);
       if (uri) isPlaying = true;
       lastTickAt = now;
       setMessage('Listening…');
@@ -105,6 +107,7 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
         controller.addListener('playback_update', onPlaybackUpdate);
       });
     };
+
     window.onSpotifyIframeApiReady = onApiReady;
     apiScript = document.createElement('script');
     apiScript.src = SPOTIFY_IFRAME_API;
