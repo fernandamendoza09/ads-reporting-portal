@@ -1,4 +1,5 @@
 import Script from 'next/script';
+import {identity} from '../../lib/auth';
 import SpotifyListenTracker from './SpotifyListenTracker';
 import styles from './listen.module.css';
 
@@ -11,9 +12,10 @@ export const metadata = {
 
 const DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/playlist/37i9dQZF1DZ06evO38n2oz';
 
-export default function ListenPage() {
+export default async function ListenPage() {
   const spotifyUrl = process.env.SPOTIFY_CAMPAIGN_URL || DEFAULT_SPOTIFY_URL;
   const pixelId = process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID || '';
+  const showAdminCounter = Boolean((await identity())?.admin);
   const pixelCode = pixelId ? `
 !function(f,b,e,v,n,t,s)
 {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -34,7 +36,7 @@ fbq('track', 'PageView');
         </Script>
       )}
 
-      <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} />
+      <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} showAdminCounter={showAdminCounter} />
 
       {pixelId && (
         <noscript>
