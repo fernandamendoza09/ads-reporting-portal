@@ -33,11 +33,12 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId}) {
           if (fbq.callMethod) fbq.callMethod.apply(fbq, args);
           else fbq.queue.push(args);
         };
-        fbq.queue = [];
+        if (!window._fbq) window._fbq = fbq;
+        fbq.push = fbq;
         fbq.loaded = true;
         fbq.version = '2.0';
+        fbq.queue = [];
         window.fbq = fbq;
-        window._fbq = fbq;
 
         const script = document.createElement('script');
         script.async = true;
