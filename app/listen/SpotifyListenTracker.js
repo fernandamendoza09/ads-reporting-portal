@@ -6,7 +6,7 @@ import styles from './listen.module.css';
 const SPOTIFY_IFRAME_API = 'https://open.spotify.com/embed/iframe-api/v1';
 const LISTEN_THRESHOLD_MS = 30_000;
 
-export default function SpotifyListenTracker({spotifyUrl, pixelId}) {
+export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCounter = false}) {
   const mountRef = useRef(null);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('Start playback to begin.');
@@ -30,6 +30,13 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId}) {
       eventSent = true;
       setProgress(30);
       setMessage('30-second listen recorded.');
+      const eventKey = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+      fetch('/api/listen/qualified', {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({trackUri: uri, eventKey}),
+        keepalive: true,
+      }).catch(() => {});
       if (pixelId && typeof window.fbq === 'function') {
         window.fbq('trackCustom', 'QualifiedListen30s', {
           track_uri: uri,
@@ -127,14 +134,14 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId}) {
           <span className={styles.playerLabel}>SPOTIFY PLAYER</span>
           <p>{ready ? message : 'Loading the playlist…'}</p>
         </div>
-        <div className={styles.counter} aria-live="polite">
+        {showAdminCounter && <div className={styles.counter} aria-live="polite">
           <strong>{String(progress).padStart(2, '0')}<span>/30</span></strong>
           <small>seconds</small>
-        </div>
+        </div>}
       </div>
-      <div className={styles.progressTrack} role="progressbar" aria-label="Qualified listen progress" aria-valuemin={0} aria-valuemax={30} aria-valuenow={progress}>
+      {showAdminCounter && <div className={styles.progressTrack} role="progressbar" aria-label="Qualified listen progress" aria-valuemin={0} aria-valuemax={30} aria-valuenow={progress}>
         <div className={styles.progressFill} style={{width: (progress / 30) * 100 + '%'}} />
-      </div>
+      </div>}
       <div ref={mountRef} className={styles.spotifyEmbed} />
       {!pixelId && <p className={styles.setupHint}>Add META_PIXEL_ID in Railway Variables to send the event to Meta.</p>}
     </div>
