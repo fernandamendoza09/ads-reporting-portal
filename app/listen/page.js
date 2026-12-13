@@ -19,9 +19,10 @@ export default function ListenPage() {
       <div className={styles.hero}>
         <p className={styles.eyebrow}>MARISSA MUR</p>
         <h1>Press play.<br />Stay for the music.</h1>
-        <p className={styles.lede}>
-          Listen to the playlist below. A qualified listen is recorded after 30 seconds of active playback in this player.
-        </p>
+        <p className={styles.lede}>Listen to the playlist below.</p>
+        <a className={styles.listenButton} href={spotifyUrl} target="_blank" rel="noreferrer">
+          <span aria-hidden="true">▶</span> Open playlist in Spotify
+        </a>
       </div>
 
       <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} />
