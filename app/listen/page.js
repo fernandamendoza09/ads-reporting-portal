@@ -33,14 +33,6 @@ fbq('track', 'PageView');
           {pixelCode}
         </Script>
       )}
-      <div className={styles.hero}>
-        <p className={styles.eyebrow}>MARISSA MUR</p>
-        <h1>Press play.<br />Stay for the music.</h1>
-        <p className={styles.lede}>Listen to the playlist below.</p>
-        <a className={styles.listenButton} href={spotifyUrl} target="_blank" rel="noreferrer">
-          <span aria-hidden="true">▶</span> Open playlist in Spotify
-        </a>
-      </div>
 
       <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} />
 
