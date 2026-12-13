@@ -29,7 +29,7 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       eventSent = true;
       setProgress(30);
       setMessage('30-second listen recorded.');
-      const eventKey = globalThis.crypto?.randomUUID?.() || 1797145435727-pqrfu0igt7l;
+      const eventKey = globalThis.crypto?.randomUUID?.() || Date.now().toString() + '-' + Math.random().toString(36).slice(2);
       fetch('/api/listen/qualified', {
         method: 'POST',
         headers: {'content-type': 'application/json'},
