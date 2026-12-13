@@ -131,3 +131,6 @@ CREATE TABLE IF NOT EXISTS qualified_listens (
   qualified_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS qualified_listens_track_time ON qualified_listens (track_uri, qualified_at DESC);
+
+ALTER TABLE qualified_listens ADD COLUMN IF NOT EXISTS artist_name text;
+CREATE INDEX IF NOT EXISTS qualified_listens_artist_time ON qualified_listens (artist_name, qualified_at DESC);
