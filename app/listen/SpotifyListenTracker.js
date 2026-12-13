@@ -20,9 +20,8 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
     let apiScript;
     let activeUri = '';
     let listenedMs = 0;
-    let lastPosition = 0;
-    let lastUpdateAt = 0;
-    let wasPlaying = false;
+    let lastTickAt = 0;
+    let isPlaying = false;
     let eventSent = false;
 
     const fireQualifiedListen = (uri) => {
@@ -30,13 +29,15 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       eventSent = true;
       setProgress(30);
       setMessage('30-second listen recorded.');
-      const eventKey = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+      const eventKey = globalThis.crypto?.randomUUID?.() || 1797145435727-pqrfu0igt7l;
       fetch('/api/listen/qualified', {
         method: 'POST',
         headers: {'content-type': 'application/json'},
         body: JSON.stringify({trackUri: uri, eventKey}),
         keepalive: true,
-      }).catch(() => {});
+      }).then((response) => {
+        if (!response.ok) console.warn('Qualified listen could not be stored:', response.status);
+      }).catch((error) => console.warn('Qualified listen could not be stored:', error));
       if (pixelId && typeof window.fbq === 'function') {
         window.fbq('trackCustom', 'QualifiedListen30s', {
           track_uri: uri,
@@ -45,12 +46,11 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       }
     };
 
-    const resetTrack = (uri, position, now) => {
+    const resetTrack = (uri, now) => {
       activeUri = uri || '';
       listenedMs = 0;
-      lastPosition = Number(position) || 0;
-      lastUpdateAt = now;
-      wasPlaying = false;
+      lastTickAt = now;
+      isPlaying = false;
       eventSent = false;
       setProgress(0);
       setMessage('Playback detected.');
@@ -58,42 +58,36 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
 
     const onPlaybackStarted = (event) => {
       const uri = event?.data?.playingURI || '';
-      if (uri && uri !== activeUri) {
-        resetTrack(uri, 0, performance.now());
-        wasPlaying = true;
-      }
+      if (uri && uri !== activeUri) resetTrack(uri, performance.now());
+      if (uri) isPlaying = true;
+      lastTickAt = performance.now();
       setMessage('Listening…');
     };
 
     const onPlaybackUpdate = (event) => {
       const data = event?.data;
       if (!data?.playingURI) return;
-
       const now = performance.now();
-      const position = Number(data.position) || 0;
       const isBuffering = Boolean(data.isBuffering);
-      const isPlaying = !data.isPaused && !isBuffering;
+      if (data.playingURI !== activeUri) resetTrack(data.playingURI, now);
+      isPlaying = !data.isPaused && !isBuffering;
+      lastTickAt = now;
+      setMessage(isBuffering ? 'Buffering…' : isPlaying ? 'Listening…' : 'Playback paused. Resume to continue.');
+    };
 
-      if (data.playingURI !== activeUri) resetTrack(data.playingURI, position, now);
-
-      const elapsed = Math.max(0, now - lastUpdateAt);
-      const positionDelta = position - lastPosition;
-
-      // Count only forward playback consistent with elapsed wall time. This ignores seeks.
-      if (wasPlaying && !isBuffering && positionDelta > 0 && positionDelta <= elapsed + 500) {
-        listenedMs += positionDelta;
-      }
-
-      lastPosition = position;
-      lastUpdateAt = now;
-      wasPlaying = isPlaying;
-
+    // Spotify emits playback_update when playback state changes, not on every tick.
+    // Count monotonic elapsed time between those state changes while a track is active.
+    const progressTimer = window.setInterval(() => {
+      if (!activeUri || !isPlaying || eventSent) return;
+      const now = performance.now();
+      const elapsed = now - lastTickAt;
+      lastTickAt = now;
+      // Ignore long timer gaps caused by a suspended/background tab.
+      if (elapsed > 0 && elapsed <= 1500) listenedMs += elapsed;
       const seconds = Math.min(30, Math.floor(listenedMs / 1000));
       setProgress(seconds);
-      setMessage(isPlaying ? 'Listening…' : 'Playback paused. Resume to continue.');
-
-      if (listenedMs >= LISTEN_THRESHOLD_MS) fireQualifiedListen(data.playingURI);
-    };
+      if (listenedMs >= LISTEN_THRESHOLD_MS) fireQualifiedListen(activeUri);
+    }, 250);
 
     const onApiReady = (iframeApi) => {
       if (disposed || !mountRef.current) return;
@@ -121,6 +115,7 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
 
     return () => {
       disposed = true;
+      window.clearInterval(progressTimer);
       if (controller) controller.destroy();
       if (apiScript?.parentNode) apiScript.parentNode.removeChild(apiScript);
       if (window.onSpotifyIframeApiReady === onApiReady) delete window.onSpotifyIframeApiReady;
