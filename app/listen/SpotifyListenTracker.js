@@ -25,35 +25,6 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId}) {
     let wasPlaying = false;
     let eventSent = false;
 
-    const setupPixel = () => {
-      if (!pixelId || typeof window === 'undefined') return;
-
-      if (!window.fbq) {
-        const fbq = function (...args) {
-          if (fbq.callMethod) fbq.callMethod.apply(fbq, args);
-          else fbq.queue.push(args);
-        };
-        if (!window._fbq) window._fbq = fbq;
-        fbq.push = fbq;
-        fbq.loaded = true;
-        fbq.version = '2.0';
-        fbq.queue = [];
-        window.fbq = fbq;
-
-        const script = document.createElement('script');
-        script.async = true;
-        script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-        document.head.appendChild(script);
-      }
-
-      window.__listenPixelIds = window.__listenPixelIds || [];
-      if (!window.__listenPixelIds.includes(pixelId)) {
-        window.fbq('init', pixelId);
-        window.fbq('track', 'PageView');
-        window.__listenPixelIds.push(pixelId);
-      }
-    };
-
     const fireQualifiedListen = (uri) => {
       if (eventSent) return;
       eventSent = true;
@@ -135,7 +106,6 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId}) {
       );
     };
 
-    setupPixel();
     window.onSpotifyIframeApiReady = onApiReady;
     apiScript = document.createElement('script');
     apiScript.src = SPOTIFY_IFRAME_API;
