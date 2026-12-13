@@ -1,0 +1,34 @@
+import SpotifyListenTracker from './SpotifyListenTracker';
+import styles from './listen.module.css';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata = {
+  title: 'Listen on Spotify',
+  description: 'Listen to the playlist on Spotify.',
+};
+
+const DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/playlist/37i9dQZF1DZ06evNZWaJws';
+
+export default function ListenPage() {
+  const spotifyUrl = process.env.SPOTIFY_CAMPAIGN_URL || DEFAULT_SPOTIFY_URL;
+  const pixelId = process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID || '';
+
+  return (
+    <section className={styles.page}>
+      <div className={styles.hero}>
+        <p className={styles.eyebrow}>LOS TUCANES DE TIJUANA</p>
+        <h1>Press play.<br />Stay for the music.</h1>
+        <p className={styles.lede}>
+          Listen to the playlist below. A qualified listen is recorded after 30 seconds of active playback in this player.
+        </p>
+      </div>
+
+      <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} />
+
+      <p className={styles.note}>
+        This page measures playback in the embedded player. Spotify determines its official stream counts independently.
+      </p>
+    </section>
+  );
+}
