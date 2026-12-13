@@ -3,6 +3,10 @@
 .eyebrow{margin:0 0 14px;color:var(--accent);font-size:.76rem;font-weight:750;letter-spacing:.18em}
 .hero h1{font-size:clamp(2.8rem,8vw,5.3rem);line-height:.98;letter-spacing:-.075em}
 .lede{max-width:520px;margin:18px auto 0;font-size:1.05rem;line-height:1.6}
+.listenButton{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:64px;margin:24px auto 0;padding:16px 30px;border-radius:999px;background:var(--accent);color:#101010;font-size:1.08rem;font-weight:800;text-decoration:none;box-shadow:0 10px 30px #d9ff662e;transition:transform .18s ease,box-shadow .18s ease}
+.listenButton:hover{transform:translateY(-2px);box-shadow:0 14px 36px #d9ff6645}
+.listenButton:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.listenButton span{font-size:1.2em}
 .playerCard{padding:clamp(16px,4vw,28px);border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#111114,#09090b);box-shadow:0 22px 70px #0008}
 .playerHead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
 .playerHead p{margin:5px 0 0;font-size:.9rem}
@@ -17,4 +21,4 @@
 .spotifyEmbed iframe{display:block;width:100%!important;max-width:100%;border:0;border-radius:12px}
 .setupHint{margin:12px 0 0;font-size:.76rem}
 .note{max-width:660px;margin:16px auto 0;text-align:center;font-size:.78rem;line-height:1.55}
-@media(max-width:600px){.page{padding-top:28px}.playerCard{padding:14px;border-radius:15px}.playerHead{align-items:flex-start}.spotifyEmbed{min-height:352px}.hero h1{font-size:clamp(2.5rem,13vw,4.2rem)}.lede{font-size:.94rem}}
+@media(max-width:600px){.page{padding-top:28px}.playerCard{padding:14px;border-radius:15px}.playerHead{align-items:flex-start}.spotifyEmbed{min-height:352px}.hero h1{font-size:clamp(2.5rem,13vw,4.2rem)}.lede{font-size:.94rem}.listenButton{width:min(100%,360px);min-height:68px;padding:18px 24px;font-size:1.05rem}}
