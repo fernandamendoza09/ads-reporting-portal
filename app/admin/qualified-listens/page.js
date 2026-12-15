@@ -12,9 +12,10 @@ export default async function QualifiedListensPage() {
   if (!(await identity())?.admin) notFound();
   if (!process.env.DATABASE_URL) return <p>Connect Postgres to view qualified listens.</p>;
 
-  const [artistSummary, trackSummary, total] = await Promise.all([
-    db.query("SELECT COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') AS artist_name, COUNT(*)::bigint AS qualified_listens, COUNT(DISTINCT track_uri)::int AS tracks, MAX(qualified_at) AS last_listen FROM qualified_listens GROUP BY COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') ORDER BY COUNT(*) DESC, artist_name"),
-    db.query("SELECT COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') AS artist_name, track_uri, MAX(track_title) AS track_title, COUNT(*)::bigint AS qualified_listens, MAX(qualified_at) AS last_listen FROM qualified_listens GROUP BY COALESCE(NULLIF(artist_name, ''), 'Unassigned artist'), track_uri ORDER BY artist_name, COUNT(*) DESC, last_listen DESC"),
+  const [artistSummary, trackSummary, playlistSummary, total] = await Promise.all([
+    db.query("SELECT COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') AS artist_name, COUNT(*)::bigint AS qualified_listens, COUNT(DISTINCT track_uri) FILTER (WHERE track_uri LIKE 'spotify:track:%')::int AS tracks, MAX(qualified_at) AS last_listen FROM qualified_listens GROUP BY COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') ORDER BY COUNT(*) DESC, artist_name"),
+    db.query("SELECT COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') AS artist_name, track_uri, MAX(track_title) AS track_title, COUNT(*)::bigint AS qualified_listens, MAX(qualified_at) AS last_listen FROM qualified_listens WHERE track_uri LIKE 'spotify:track:%' GROUP BY COALESCE(NULLIF(artist_name, ''), 'Unassigned artist'), track_uri ORDER BY artist_name, COUNT(*) DESC, last_listen DESC"),
+    db.query("SELECT COALESCE(NULLIF(artist_name, ''), 'Unassigned artist') AS artist_name, track_uri, MAX(track_title) AS track_title, COUNT(*)::bigint AS qualified_listens, MAX(qualified_at) AS last_listen FROM qualified_listens WHERE track_uri LIKE 'spotify:playlist:%' GROUP BY COALESCE(NULLIF(artist_name, ''), 'Unassigned artist'), track_uri ORDER BY artist_name, COUNT(*) DESC"),
     db.query('SELECT COUNT(*)::bigint AS total FROM qualified_listens'),
   ]);
 
@@ -22,7 +23,7 @@ export default async function QualifiedListensPage() {
     <div className="intro">
       <a href="/admin">← Manage reports</a>
       <h1>Qualified Spotify listens</h1>
-      <p>Unique playback sessions counted after 30 seconds of active playback in the embedded player.</p>
+      <p>Playback sessions counted after 30 seconds of active playback in the embedded player. Playlist sessions are included in the total.</p>
       <strong>{Number(total.rows[0]?.total || 0).toLocaleString()} total qualified listens</strong>
     </div>
 
@@ -39,6 +40,22 @@ export default async function QualifiedListensPage() {
           </tr>)}</tbody>
         </table>
       </div>}
+    </section>
+
+    <section className="panel">
+      <h2>By playlist</h2>
+      {!playlistSummary.rows.length ? <p>No playlist sessions have been recorded yet.</p> : <div className="scroller">
+        <table>
+          <thead><tr><th scope="col">Campaign artist</th><th scope="col">Playlist</th><th scope="col">Qualified sessions</th><th scope="col">Last listen</th></tr></thead>
+          <tbody>{playlistSummary.rows.map((playlist) => <tr key={playlist.artist_name + ':' + playlist.track_uri}>
+            <td>{playlist.artist_name}</td>
+            <th scope="row"><a href={'https://open.spotify.com/playlist/' + playlist.track_uri.split(':').at(-1)} target="_blank" rel="noreferrer">{playlist.track_title || 'Spotify playlist'}</a></th>
+            <td>{Number(playlist.qualified_listens).toLocaleString()}</td>
+            <td>{formatDate(playlist.last_listen)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      <p>Playlist sessions may include more than one song. They are counted here when Spotify supplies the playlist ID.</p>
     </section>
 
     <section className="panel">

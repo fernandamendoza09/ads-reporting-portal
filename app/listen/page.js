@@ -1,5 +1,6 @@
 import Script from 'next/script';
 import {identity} from '../../lib/auth';
+import {campaignSpotifyUrl} from '../../lib/spotify-campaign.mjs';
 import SpotifyListenTracker from './SpotifyListenTracker';
 import styles from './listen.module.css';
 
@@ -10,10 +11,8 @@ export const metadata = {
   description: 'Listen to Marissa Mur on Spotify.',
 };
 
-const DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/playlist/37i9dQZF1DZ06evO38n2oz';
-
 export default async function ListenPage() {
-  const spotifyUrl = process.env.SPOTIFY_CAMPAIGN_URL || DEFAULT_SPOTIFY_URL;
+  const spotifyUrl = campaignSpotifyUrl();
   const pixelId = process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID || '';
   const showAdminCounter = Boolean((await identity())?.admin);
   const pixelCode = pixelId ? `

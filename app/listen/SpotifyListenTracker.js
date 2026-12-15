@@ -5,6 +5,7 @@ import styles from './listen.module.css';
 
 const SPOTIFY_IFRAME_API = 'https://open.spotify.com/embed/iframe-api/v1';
 const LISTEN_THRESHOLD_MS = 30_000;
+const STARTUP_POSITION_CREDIT_CAP_MS = 3_000;
 
 export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCounter = false}) {
   const mountRef = useRef(null);
@@ -22,6 +23,8 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
     let lastTickAt = 0;
     let isPlaying = false;
     let eventSent = false;
+    let startupPositionCredited = false;
+    let playbackStartedAt = 0;
 
     const fireQualifiedListen = (uri) => {
       if (eventSent) return;
@@ -34,16 +37,25 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
         headers: {'content-type': 'application/json'},
         body: JSON.stringify({trackUri: uri, eventKey}),
         keepalive: true,
+        signal: AbortSignal.timeout(10_000),
       }).then((response) => {
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (!response.ok) {
+          return response.json().catch(() => null).then((body) => {
+            throw new Error(body?.error || `HTTP ${response.status}`);
+          });
+        }
         if (showAdminCounter) setMessage('Qualified listen saved.');
         // The database is the source of record; Meta only mirrors saved events.
         if (pixelId && typeof window.fbq === 'function') {
-          window.fbq('trackCustom', 'QualifiedListen30s', {track_uri: uri, listen_threshold_seconds: 30});
+          const entity = uri.startsWith('spotify:playlist:') ? {playlist_uri: uri} : {track_uri: uri};
+          window.fbq('trackCustom', 'QualifiedListen30s', {...entity, listen_threshold_seconds: 30});
         }
       }).catch((error) => {
         console.warn('Qualified listen could not be stored:', error);
-        if (showAdminCounter) setMessage('30 seconds reached, but the listen could not be saved.');
+        if (showAdminCounter) {
+          const detail = error?.name === 'TimeoutError' ? 'the server did not respond within 10 seconds' : error?.message;
+          setMessage(`30 seconds reached, but saving failed: ${detail || 'unknown error'}.`);
+        }
       });
     };
 
@@ -56,7 +68,9 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       lastTickAt = now;
       // Ignore long gaps from a suspended tab; count ordinary timer throttling.
       if (elapsed > 0 && elapsed <= 10_000) listenedMs += elapsed;
-      const seconds = Math.min(30, Math.floor(listenedMs / 1000));
+      // Round the display up so the admin counter responds as soon as playback starts.
+      // The qualified event still uses the exact 30,000 ms threshold below.
+      const seconds = listenedMs >= LISTEN_THRESHOLD_MS ? 30 : Math.min(29, Math.ceil(listenedMs / 1000));
       setProgress(seconds);
       if (listenedMs >= LISTEN_THRESHOLD_MS) fireQualifiedListen(activeUri);
     };
@@ -67,6 +81,8 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       lastTickAt = now;
       isPlaying = false;
       eventSent = false;
+      startupPositionCredited = false;
+      playbackStartedAt = 0;
       setProgress(0);
       setMessage('Playback detected.');
     };
@@ -77,9 +93,13 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       const uri = event?.data?.playingURI || '';
       // A repeated start of the same track is a new playback session.
       if (uri && (uri !== activeUri || eventSent)) resetTrack(uri, now);
-      if (uri) isPlaying = true;
+      if (uri) {
+        isPlaying = true;
+        playbackStartedAt = now;
+        setProgress(1);
+      }
       lastTickAt = now;
-      setMessage('Listening…');
+      if (!eventSent) setMessage('Listening…');
     };
 
     const onPlaybackUpdate = (event) => {
@@ -89,10 +109,24 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       accruePlayback(now);
       if (data.playingURI !== activeUri) resetTrack(data.playingURI, now);
       isPlaying = !data.isPaused && !data.isBuffering;
+      // Reconcile a small iFrame event delay against Spotify's reported playhead.
+      // Ignore larger gaps (likely a seek) and cap the startup adjustment at 3s.
+      const positionMs = Number(data.position);
+      if (isPlaying && !startupPositionCredited && Number.isFinite(positionMs) && positionMs > 0) {
+        const elapsedSinceStart = playbackStartedAt ? now - playbackStartedAt : listenedMs;
+        const missedStartupMs = positionMs - elapsedSinceStart;
+        if (missedStartupMs > 0 && missedStartupMs <= STARTUP_POSITION_CREDIT_CAP_MS) {
+          listenedMs += missedStartupMs;
+        }
+        startupPositionCredited = true;
+        const seconds = listenedMs >= LISTEN_THRESHOLD_MS ? 30 : Math.min(29, Math.ceil(listenedMs / 1000));
+        setProgress(seconds);
+        if (listenedMs >= LISTEN_THRESHOLD_MS) fireQualifiedListen(activeUri);
+      }
       lastTickAt = now;
       if (!eventSent) {
-  setMessage(data.isBuffering ? 'Buffering…' : isPlaying ? 'Listening…' : 'Playback paused. Resume to continue.');
-}
+        setMessage(data.isBuffering ? 'Buffering…' : isPlaying ? 'Listening…' : 'Playback paused. Resume to continue.');
+      }
     };
 
     const progressTimer = window.setInterval(() => accruePlayback(performance.now()), 250);
