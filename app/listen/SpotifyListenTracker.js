@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
+import {initializeMetaPixel, sendQualifiedListen} from './meta-pixel';
 import styles from './listen.module.css';
 
 const SPOTIFY_IFRAME_API = 'https://open.spotify.com/embed/iframe-api/v1';
@@ -12,6 +13,9 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('Start playback to begin.');
   const [ready, setReady] = useState(false);
+  const [metaStatus, setMetaStatus] = useState('Initializing Meta');
+
+  useEffect(() => initializeMetaPixel(pixelId, setMetaStatus), [pixelId]);
 
   useEffect(() => {
     if (!mountRef.current || !spotifyUrl) return undefined;
@@ -44,12 +48,9 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
             throw new Error(body?.error || `HTTP ${response.status}`);
           });
         }
-        if (showAdminCounter) setMessage('Qualified listen saved.');
         // The database is the source of record; Meta only mirrors saved events.
-        if (pixelId && typeof window.fbq === 'function') {
-          const entity = uri.startsWith('spotify:playlist:') ? {playlist_uri: uri} : {track_uri: uri};
-          window.fbq('trackCustom', 'QualifiedListen30s', {...entity, listen_threshold_seconds: 30});
-        }
+        const queued = sendQualifiedListen(pixelId, uri);
+        if (showAdminCounter) setMessage(queued ? 'Listen saved. Meta event queued.' : 'Listen saved. Meta event could not be queued.');
       }).catch((error) => {
         console.warn('Qualified listen could not be stored:', error);
         if (showAdminCounter) {
@@ -175,6 +176,7 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       </div>}
       <div ref={mountRef} className={styles.spotifyEmbed} />
       {!pixelId && <p className={styles.setupHint}>Add META_PIXEL_ID in Railway Variables to send the event to Meta.</p>}
+      {showAdminCounter && <p className={styles.setupHint}>Pixel {pixelId || 'unset'} · {metaStatus}</p>}
     </div>
   );
 }
