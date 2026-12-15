@@ -90,7 +90,9 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       if (data.playingURI !== activeUri) resetTrack(data.playingURI, now);
       isPlaying = !data.isPaused && !data.isBuffering;
       lastTickAt = now;
-      setMessage(data.isBuffering ? 'Buffering…' : isPlaying ? 'Listening…' : 'Playback paused. Resume to continue.');
+      if (!eventSent) {
+  setMessage(data.isBuffering ? 'Buffering…' : isPlaying ? 'Listening…' : 'Playback paused. Resume to continue.');
+}
     };
 
     const progressTimer = window.setInterval(() => accruePlayback(performance.now()), 250);
