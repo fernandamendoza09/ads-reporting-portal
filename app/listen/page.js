@@ -13,7 +13,7 @@ export const metadata = {
 
 export default async function ListenPage() {
   const spotifyUrl = campaignSpotifyUrl();
-  const pixelId = process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID || '';
+  const pixelId = process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID || '2630612587350428';
   const showAdminCounter = Boolean((await identity())?.admin);
   const pixelCode = pixelId ? `
 !function(f,b,e,v,n,t,s)
