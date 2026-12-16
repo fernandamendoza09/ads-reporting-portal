@@ -50,9 +50,9 @@ export function initializeMetaPixel(pixelId, onStatus) {
   };
 }
 
-export function sendQualifiedListen(pixelId, uri) {
+export function sendQualifiedListen(pixelId, uri, eventId) {
   if (!pixelId || typeof window.fbq !== 'function' || typeof window.fbq.callMethod !== 'function') return false;
   const entity = uri.startsWith('spotify:playlist:') ? {playlist_uri: uri} : {track_uri: uri};
-  window.fbq('trackCustom', 'QualifiedListen30s', {...entity, listen_threshold_seconds: 30});
+  window.fbq('trackCustom', 'QualifiedListen30s', {...entity, listen_threshold_seconds: 30}, {eventID: eventId});
   return true;
 }

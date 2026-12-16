@@ -34,10 +34,10 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       if (eventSent) return;
       eventSent = true;
       setProgress(30);
-      // Fire at the 30-second mark so a slow database request cannot delay Meta tracking.
-      const metaQueued = sendQualifiedListen(pixelId, uri);
-      if (showAdminCounter) setMessage(metaQueued ? '30 seconds reached. Event submitted to Meta Pixel. Saving listen…' : '30 seconds reached. Meta script failed to load. Event not sent. Saving listen…');
       const eventKey = globalThis.crypto?.randomUUID?.() || Date.now().toString() + '-' + Math.random().toString(36).slice(2);
+      // Fire at the 30-second mark so a slow database request cannot delay Meta tracking.
+      const metaPixelSent = sendQualifiedListen(pixelId, uri, eventKey);
+      if (showAdminCounter) setMessage('30 seconds reached. Saving listen and sending Meta Conversions API event…');
       fetch('/api/listen/qualified', {
         method: 'POST',
         headers: {'content-type': 'application/json'},
@@ -50,13 +50,18 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
             throw new Error(body?.error || `HTTP ${response.status}`);
           });
         }
-        if (showAdminCounter) setMessage(metaQueued ? 'Listen saved. Event submitted to Meta Pixel.' : 'Listen saved, but the Meta script failed to load. The event was not sent.');
+        return response.json().catch(() => ({}));
+      }).then((result) => {
+        if (showAdminCounter) {
+          const capi = result?.metaCapi;
+          if (capi?.ok) setMessage(metaPixelSent ? 'Listen saved. Meta Conversions API accepted the event; browser Pixel also fired.' : 'Listen saved. Meta Conversions API accepted the event.');
+          else setMessage(`Listen saved internally, but Meta Conversions API failed: ${capi?.error || 'unknown error'}`);
+        }
       }).catch((error) => {
         console.warn('Qualified listen could not be stored:', error);
         if (showAdminCounter) {
           const detail = error?.name === 'TimeoutError' ? 'the server did not respond within 10 seconds' : error?.message;
-          const pixelMessage = metaQueued ? 'Event submitted to Meta Pixel, but internal saving failed.' : 'Meta script failed to load, so the Meta event was not sent.';
-          setMessage(`30 seconds reached. ${pixelMessage} ${detail || 'Unknown save error.'}`);
+          setMessage(`30 seconds reached, but the listen or Meta event could not be confirmed: ${detail || 'Unknown error.'}`);
         }
       });
     };
