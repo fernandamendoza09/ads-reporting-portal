@@ -15,7 +15,7 @@ export default async function ListenPage() {
   const pixelId = process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID || '2630612587350428';
   const showAdminCounter = Boolean((await identity())?.admin);
   return (
-    <section className={styles.page}>
+    <section className={`${styles.page} listenPage`}>
       <SpotifyListenTracker spotifyUrl={spotifyUrl} pixelId={pixelId} showAdminCounter={showAdminCounter} />
 
       {pixelId && (

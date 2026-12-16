@@ -94,8 +94,11 @@ tr.click{cursor:pointer}tr.click:hover,tr.click:focus{background:#16161a;outline
 .demo-bar{width:30%;max-width:16px;border-radius:3px 3px 0 0;min-height:1px}
 .demo-col:hover .demo-bar{filter:brightness(1.2)}
 
+main.frame:has(.listenPage){width:min(820px,calc(100% - 40px))}
+
 .report-scroll-hint{display:none}
 @media(max-width:600px){
+  main.frame:has(.listenPage){width:calc(100% - 24px)}
   .frame:has(.report-dashboard){width:calc(100% - 24px)}
   .report-intro{padding:24px 0 16px;overflow-wrap:anywhere}
   .report-intro h1{font-size:clamp(1.9rem,8vw,2.8rem)}
