@@ -139,7 +139,7 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
     const progressTimer = window.setInterval(() => accruePlayback(performance.now()), 250);
     const onApiReady = (iframeApi) => {
       if (disposed || !mountRef.current) return;
-      iframeApi.createController(mountRef.current, {url: spotifyUrl, width: 640, height: 352}, (embedController) => {
+      iframeApi.createController(mountRef.current, {url: spotifyUrl, width: '100%', height: 352}, (embedController) => {
         if (disposed) {
           embedController.destroy();
           return;
