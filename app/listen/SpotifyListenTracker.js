@@ -36,7 +36,7 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       setProgress(30);
       // Fire at the 30-second mark so a slow database request cannot delay Meta tracking.
       const metaQueued = sendQualifiedListen(pixelId, uri);
-      if (showAdminCounter) setMessage(metaQueued ? '30 seconds reached. Meta event queued. Saving listen…' : '30 seconds reached. Pixel event could not be queued. Saving listen…');
+      if (showAdminCounter) setMessage(metaQueued ? '30 seconds reached. Event submitted to Meta Pixel. Saving listen…' : '30 seconds reached. Meta script failed to load. Event not sent. Saving listen…');
       const eventKey = globalThis.crypto?.randomUUID?.() || Date.now().toString() + '-' + Math.random().toString(36).slice(2);
       fetch('/api/listen/qualified', {
         method: 'POST',
@@ -50,12 +50,12 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
             throw new Error(body?.error || `HTTP ${response.status}`);
           });
         }
-        if (showAdminCounter) setMessage(metaQueued ? 'Listen saved. Meta event queued.' : 'Listen saved. Meta event could not be queued.');
+        if (showAdminCounter) setMessage(metaQueued ? 'Listen saved. Event submitted to Meta Pixel.' : 'Listen saved, but the Meta script failed to load. The event was not sent.');
       }).catch((error) => {
         console.warn('Qualified listen could not be stored:', error);
         if (showAdminCounter) {
           const detail = error?.name === 'TimeoutError' ? 'the server did not respond within 10 seconds' : error?.message;
-          const pixelMessage = metaQueued ? 'Meta event queued, but internal saving failed.' : 'Meta event could not be queued.';
+          const pixelMessage = metaQueued ? 'Event submitted to Meta Pixel, but internal saving failed.' : 'Meta script failed to load, so the Meta event was not sent.';
           setMessage(`30 seconds reached. ${pixelMessage} ${detail || 'Unknown save error.'}`);
         }
       });
