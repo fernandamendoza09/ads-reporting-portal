@@ -24,7 +24,7 @@ export function initializeMetaPixel(pixelId, onStatus) {
     window.fbq('init', pixelId);
     window.__listenPixelIds.add(pixelId);
   }
-  window.fbq('trackSingle', pixelId, 'PageView');
+  window.fbq('track', 'PageView');
 
   if (typeof window.fbq.callMethod === 'function') {
     onStatus('Meta script loaded');
@@ -53,6 +53,6 @@ export function initializeMetaPixel(pixelId, onStatus) {
 export function sendQualifiedListen(pixelId, uri) {
   if (!pixelId || typeof window.fbq !== 'function') return false;
   const entity = uri.startsWith('spotify:playlist:') ? {playlist_uri: uri} : {track_uri: uri};
-  window.fbq('trackSingleCustom', pixelId, 'QualifiedListen30s', {...entity, listen_threshold_seconds: 30});
+  window.fbq('trackCustom', 'QualifiedListen30s', {...entity, listen_threshold_seconds: 30});
   return true;
 }

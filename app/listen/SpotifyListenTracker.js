@@ -34,7 +34,9 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
       if (eventSent) return;
       eventSent = true;
       setProgress(30);
-      if (showAdminCounter) setMessage('30 seconds reached. Saving listen…');
+      // Fire at the 30-second mark so a slow database request cannot delay Meta tracking.
+      const metaQueued = sendQualifiedListen(pixelId, uri);
+      if (showAdminCounter) setMessage(metaQueued ? '30 seconds reached. Meta event queued. Saving listen…' : '30 seconds reached. Pixel event could not be queued. Saving listen…');
       const eventKey = globalThis.crypto?.randomUUID?.() || Date.now().toString() + '-' + Math.random().toString(36).slice(2);
       fetch('/api/listen/qualified', {
         method: 'POST',
@@ -48,14 +50,13 @@ export default function SpotifyListenTracker({spotifyUrl, pixelId, showAdminCoun
             throw new Error(body?.error || `HTTP ${response.status}`);
           });
         }
-        // The database is the source of record; Meta only mirrors saved events.
-        const queued = sendQualifiedListen(pixelId, uri);
-        if (showAdminCounter) setMessage(queued ? 'Listen saved. Meta event queued.' : 'Listen saved. Meta event could not be queued.');
+        if (showAdminCounter) setMessage(metaQueued ? 'Listen saved. Meta event queued.' : 'Listen saved. Meta event could not be queued.');
       }).catch((error) => {
         console.warn('Qualified listen could not be stored:', error);
         if (showAdminCounter) {
           const detail = error?.name === 'TimeoutError' ? 'the server did not respond within 10 seconds' : error?.message;
-          setMessage(`30 seconds reached, but saving failed: ${detail || 'unknown error'}.`);
+          const pixelMessage = metaQueued ? 'Meta event queued, but internal saving failed.' : 'Meta event could not be queued.';
+          setMessage(`30 seconds reached. ${pixelMessage} ${detail || 'Unknown save error.'}`);
         }
       });
     };
