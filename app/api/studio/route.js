@@ -1,4 +1,5 @@
 import {timingSafeEqual} from 'node:crypto'
+import {initOps,opsSummary} from '../../../lib/operations.mjs'
 import db from '../../../lib/db.mjs'
 
 export const dynamic='force-dynamic'
@@ -14,6 +15,10 @@ export async function POST(req){
  const body=await req.json().catch(()=>null)
  if(typeof body?.artist!=='string'||!body.artist.trim()||body.artist.length>80)return send({},400)
  try{
+ if(body.operations===true){
+  await initOps(db)
+  return send({workspaces:await opsSummary(db,body.artist)})
+ }
  const {rows}=await db.query(`
  SELECT r.title,c.name,c.platform,c.objective,a.currency,a.last_success AS synced,
  json_agg(json_build_object('date',to_char(d.day,'YYYY-MM-DD'),'spend',d.spend,

@@ -1,5 +1,6 @@
 import {notFound} from 'next/navigation';
 import {identity} from '../../lib/auth';
+import {initOps} from '../../lib/operations.mjs';
 import db from '../../lib/db.mjs';
 import SharedProposal from './SharedProposal';
 import ProposalBuilder from './ProposalBuilder';
@@ -12,9 +13,10 @@ export default async function Proposals({searchParams}) {
   const {id, share: token, invalid} = await searchParams;
   if (typeof token === 'string') return <SharedProposal token={token} invalid={invalid}/>;
   if (!(await identity())?.admin) notFound();
+  await initOps(db);
   const {rows} = await db.query(`
     SELECT p.id::text, p.data->>'title' AS title, p.data->>'artist' AS artist,
-      EXISTS (
+      EXISTS (SELECT 1 FROM agency_reviews v WHERE v.proposal_id=p.id AND v.status='Approved' AND v.snapshot=p.data) OR EXISTS (
         SELECT 1 FROM ads_proposal_shares s
         WHERE s.proposal_id=p.id AND s.accepted_at IS NOT NULL AND s.data=p.data
       ) AS approved
@@ -30,7 +32,7 @@ export default async function Proposals({searchParams}) {
   return <>
     <div className="intro proposal-heading">
       <div><a href="/">← Release reports</a><h1>Ads Proposals</h1></div>
-      <a className="button secondary" href="/proposals">New proposal</a>
+      <a className="button secondary" href="/operations">Request client review</a><a className="button secondary" href="/proposals">New proposal</a>
     </div>
     {rows.length > 0 && <nav className="proposal-drafts" aria-label="Saved proposals">
       {rows.map(proposal => <a key={proposal.id} href={'/proposals?id=' + proposal.id}

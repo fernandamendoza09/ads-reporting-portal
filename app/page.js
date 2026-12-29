@@ -14,10 +14,10 @@ export default async function Home({searchParams}) {
     releases = result.rows;
   }
   return <><div className="intro"><h1>Release reports</h1><p>Paid media performance by artist and release.</p></div>
-    {user ? <><div className="toolbar">{user.admin && <><a className="button" href="/admin">Manage reports</a><a className="button secondary" href="/proposals">Ads Proposals</a></>}
+    {user ? <><div className="toolbar"><a className="button" href="/operations">Workspaces & decisions</a>{user.admin && <><a className="button" href="/admin">Manage reports</a><a className="button secondary" href="/proposals">Ads Proposals</a></>}
       <form action={logout}><button className="secondary">Sign out</button></form></div>
       {releases.length === 0 && <p>No releases have been assigned yet.</p>}
-      {releases.map((item) => <a className="panel report-link" key={item.id} href={'/report/' + item.id}><span>{item.artist}</span><strong>{item.title} ↗</strong></a>)}
+      {releases.map((item) => <a className="panel report-link" key={item.id} href={'/operations?release=' + item.id}><span>{item.artist}</span><strong>{item.title} ↗</strong></a>)}
     </> : <form className="panel login" action={login}><h2>Client sign in</h2>
       {params.login === 'failed' && <p role="alert">Sign-in failed. Check your email and password.</p>}
       <label>Email<input name="email" type="email" autoComplete="username" required /></label>
