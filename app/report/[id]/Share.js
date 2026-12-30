@@ -5,7 +5,7 @@ import {changeLink} from '../../actions';
 export default function Share({id,token}) {
   const [origin,setOrigin] = useState('');
   const [message,setMessage] = useState('');
-  useEffect(()=>{setOrigin(window.location.origin);setMessage('')},[token]);
+  useEffect(()=>{setOrigin(['ads-reporting-portal-production.up.railway.app','reports.pulsar--agency.com'].includes(window.location.hostname) ? 'https://reports.pulsar--agency.com' : window.location.origin);setMessage('')},[token]);
   const url = origin && token ? origin+'/report/s-'+token : '';
   async function copy(){
     try { await navigator.clipboard.writeText(url); setMessage('Link copied'); }

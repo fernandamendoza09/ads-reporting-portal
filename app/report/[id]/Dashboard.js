@@ -65,13 +65,52 @@ function Chart({days, bars, lines}) {
     </svg><Tip tip={tip}/></div>;
 }
 
-function Funnel({total, currency, video}) {
-  const stages = [['Impressions', total.impressions], [video ? 'TrueView views' : 'Views', total.views || null], ['Link clicks', total.clicks], ['Landing page views', total.lpv],
-    ['Conversions', total.conversions || null]].filter(([, v]) => v != null && v > 0);
-  const top = stages[0]?.[1] || 1;
-  return <div className="funnel">{stages.map(([label, v], i) => <div key={label}>
-    <div className="funnel-bar" style={{width: Math.max(4, v / top * 100) + '%', background: STAGES[i % 4]}}><span>{label}</span><b>{fmtInt(v)}</b></div>
-    {i > 0 && <small>{fmtPct(v / stages[i - 1][1])} of {stages[i - 1][0].toLowerCase()}</small>}</div>)}</div>;
+function Funnel({total, video}) {
+  const stages = [
+    ['Impressions',total.impressions],
+    ...(video ? [['YouTube public views',total.publicViews,'impressions',total.impressions]] : []),
+    [video?'TrueView views':'Views',total.views,'impressions',total.impressions],
+    ['Link clicks',total.clicks,video&&total.views?'TrueView views':total.views?'views':'impressions',total.views||total.impressions],
+    ['Landing page views',total.lpv,'link clicks',total.clicks],
+    ['Conversions',total.conversions,'landing page views',total.lpv],
+  ].filter(([label,v])=>v>0 || (video && ['YouTube public views','TrueView views'].includes(label)));
+  const top = Math.max(1,...stages.map(([,v])=>v??0));
+  return <div className="funnel">{stages.map(([label,v,base,n],i)=><div key={label}>
+    {v==null ? <div style={{display:'flex',justifyContent:'space-between',padding:'8px 12px',border:'1px dashed var(--muted)',borderRadius:6}}><span>{label}</span><b>—</b></div> :
+      <div className="funnel-bar" style={{width:Math.max(4,v/top*100)+'%',background:STAGES[i%STAGES.length]}}><span>{label}</span><b>{fmtInt(v)}</b></div>}
+    {v!=null && n>0 && <small>{fmtPct(v/n)} of {base}</small>}
+  </div>)}</div>;
+}
+
+function GoogleBreakdown({rows,metric,currency,field}) {
+  const totals = [...by(rows.filter(r=>r[field]),r=>r[field])].map(([label,list])=>[label,sum(list)[metric]])
+    .sort(([a],[b])=>a.localeCompare(b));
+  const total=totals.reduce((s,[,n])=>s+n,0);
+  return <div style={{marginTop:14}}>
+    <strong>{field==='age'?'Age':'Gender'}</strong>
+    {!totals.length && <p>Unavailable for this selection.</p>}
+    {totals.map(([key,value])=><div key={key} style={{marginTop:8}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:6,flexWrap:'wrap',fontSize:13}}>
+        <span>{field==='gender'?GENDERS[key]?.[0]??key:key}</span>
+        <span>{metric==='spend'?fmtMoney(value,currency):fmtInt(value)} · {fmtPct(total?value/total:null)}</span>
+      </div>
+      <div style={{background:'#ffffff16',height:5,borderRadius:4,marginTop:4}}>
+        <div style={{height:'100%',borderRadius:4,background:field==='age'?COLORS[1]:COLORS[0],width:(total?100*value/total:0)+'%'}}/>
+      </div>
+    </div>)}
+  </div>;
+}
+
+function Audience({rows,metric,currency}) {
+  const google=rows.filter(r=>r.age===''||r.gender==='');
+  const joint=rows.filter(r=>r.age!==''&&r.gender!=='');
+  if(!google.length)return <Demographics rows={joint} metric={metric} currency={currency}/>;
+  return <>
+    {!!joint.length && <><h3>Meta Ads</h3><Demographics rows={joint} metric={metric} currency={currency}/><h3>Google Ads</h3></>}
+    <small>Percentages use the reported total for each breakdown. Coverage may vary by day.</small>
+    <GoogleBreakdown rows={google} metric={metric} currency={currency} field="age"/>
+    <GoogleBreakdown rows={google} metric={metric} currency={currency} field="gender"/>
+  </>;
 }
 
 const GENDERS = {female: ['Female', '#ff7eb6'], male: ['Male', '#7cc4ff'], unknown: ['Unknown', '#c59bff']};
@@ -231,7 +270,7 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
     <section className="panel"><div className="head-row"><h2>Demographics</h2>
       <select aria-label="Demographic metric" value={demoMetric} onChange={e => setDemoMetric(e.target.value)}>
         <option value="impressions">Impressions</option><option value="clicks">Link clicks</option><option value="spend">Spend</option></select></div>
-      <Demographics rows={demographics} metric={demoMetric} currency={currency}/></section></div>
+      <Audience rows={demographics} metric={demoMetric} currency={currency}/></section></div>
 
     {!activeCampaign && table.length > 2 && <section className="panel table-panel"><h2>Campaign breakdown <small>· select a row for details</small></h2>
       <p className="report-scroll-hint">Swipe the table to see more metrics.</p>

@@ -76,15 +76,55 @@ async function query(id, gaql) {
 
 const micros = v => (Number(v ?? 0) / 1e6).toFixed(6);
 const int = v => String(Math.round(Number(v ?? 0)));
-function range(timezone) {
+function range(timezone, windowDays=days) {
   const fmt = new Intl.DateTimeFormat('sv-SE', {timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'});
   const day = new Date(fmt.format(new Date()) + 'T00:00:00Z');
   day.setUTCDate(day.getUTCDate() - 1);
   const until = day.toISOString().slice(0, 10);
-  day.setUTCDate(day.getUTCDate() - days + 1);
+  day.setUTCDate(day.getUTCDate() - windowDays + 1);
   return {since: day.toISOString().slice(0, 10), until};
 }
 const metricCols = `metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value, metrics.video_trueview_views`;
+
+function demographicRows(rows, dimension) {
+  // An empty dimension distinguishes Google's separate totals from joint Meta rows.
+  return rows.map(r => {
+    const criterion = r.adGroupCriterion;
+    const age = criterion?.ageRange?.type || '';
+    const gender = criterion?.gender?.type || '';
+    const ageLabel = age === 'AGE_RANGE_65_UP' ? '65+' :
+      /^AGE_RANGE_\d+_\d+$/.test(age) ? age.slice(10).replace('_','–') : 'Unknown';
+    return {campaign_id:r.campaign.id, day:r.segments.date,
+      age:dimension==='age' ? ageLabel : '',
+      gender:dimension==='gender' ? (['MALE','FEMALE'].includes(gender) ? gender.toLowerCase() : 'unknown') : '',
+      spend:micros(r.metrics.costMicros), impressions:int(r.metrics.impressions), clicks:int(r.metrics.clicks)};
+  });
+}
+
+async function syncDemographics(client,id,timezone) {
+  const {since,until}=range(timezone,Math.max(30,days));
+  for (const [dimension,resource] of [['age','age_range'],['gender','gender']]) {
+    try {
+      const rows = await query(id,`SELECT campaign.id, segments.date, ad_group_criterion.${resource}.type,
+        metrics.cost_micros, metrics.impressions, metrics.clicks FROM ${resource}_view
+        WHERE segments.date BETWEEN '${since}' AND '${until}'`);
+      const data = demographicRows(rows,dimension);
+      await client.query('BEGIN');
+      await client.query(`DELETE FROM demographic_daily WHERE platform='google' AND account_id=$1
+        AND day BETWEEN $2 AND $3 AND ${dimension==='age' ? "gender=''" : "age=''"}`,[id,since,until]);
+      const result = await client.query(`INSERT INTO demographic_daily
+        (platform,account_id,campaign_id,day,age,gender,spend,impressions,clicks)
+        SELECT 'google',$1,campaign_id,day,age,gender,SUM(spend),SUM(impressions),SUM(clicks)
+        FROM jsonb_to_recordset($2) AS x(campaign_id text,day date,age text,gender text,spend numeric,impressions bigint,clicks bigint)
+        GROUP BY campaign_id,day,age,gender`,[id,JSON.stringify(data)]);
+      await client.query('COMMIT');
+      console.log('Google Ads account '+id+' '+dimension+' updated ('+result.rowCount+' rows).');
+    } catch(error) {
+      await client.query('ROLLBACK').catch(()=>{});
+      console.error('Google Ads account '+id+' '+dimension+' unavailable: '+(error.code || error.message.slice(0,330)));
+    }
+  }
+}
 
 async function sync(id) {
   const client = await db.connect();
@@ -169,6 +209,7 @@ async function sync(id) {
       ON CONFLICT DO NOTHING`, [id, JSON.stringify([...network.values()])]);
     await client.query("UPDATE accounts SET last_success=now(),sync_status='Updated' WHERE platform='google' AND id=$1", [id]);
     await client.query('COMMIT');
+    await syncDemographics(client,id,account.timeZone);
     console.log('Google Ads account ' + id + ' updated (' + daily.length + ' daily rows).');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
