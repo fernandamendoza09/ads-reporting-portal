@@ -140,3 +140,14 @@ CREATE TABLE IF NOT EXISTS report_links (
   release_id bigint PRIMARY KEY REFERENCES releases(id) ON DELETE CASCADE,
   token text UNIQUE CHECK (token ~ '^[0-9a-f]{48}$')
 );
+
+-- Independent of daily_performance, which gets refreshed by the importer.
+CREATE TABLE IF NOT EXISTS youtube_public_daily (
+  platform text NOT NULL CHECK (platform='google'),
+  account_id text NOT NULL,
+  campaign_id text NOT NULL,
+  day date NOT NULL,
+  public_views bigint CHECK (public_views >= 0),
+  PRIMARY KEY (platform,account_id,campaign_id,day),
+  FOREIGN KEY (platform,account_id,campaign_id) REFERENCES campaigns(platform,account_id,id) ON DELETE CASCADE
+);

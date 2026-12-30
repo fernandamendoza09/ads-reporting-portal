@@ -65,8 +65,8 @@ function Chart({days, bars, lines}) {
     </svg><Tip tip={tip}/></div>;
 }
 
-function Funnel({total, currency}) {
-  const stages = [['Impressions', total.impressions], ['Views', total.views || null], ['Link clicks', total.clicks], ['Landing page views', total.lpv],
+function Funnel({total, currency, video}) {
+  const stages = [['Impressions', total.impressions], [video ? 'TrueView views' : 'Views', total.views || null], ['Link clicks', total.clicks], ['Landing page views', total.lpv],
     ['Conversions', total.conversions || null]].filter(([, v]) => v != null && v > 0);
   const top = stages[0]?.[1] || 1;
   return <div className="funnel">{stages.map(([label, v], i) => <div key={label}>
@@ -204,7 +204,8 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
     {!filtered.length ? <section className="panel"><h2>No results for this selection</h2><p>Try a different date range, objective, or campaign.</p></section> : <>
     <section className="metrics" aria-label={currency + ' totals'}>
       {cfg.kpis.map(k => <div className="panel metric" key={k}><span>{METRICS[k].label}{METRICS[k].money && <small>{currency}</small>}</span>
-        <strong>{show(k, total, currency)}</strong></div>)}</section>
+        <strong>{show(k, total, currency)}</strong>
+        {k==='publicViews' && total.publicViews == null && <small>Incomplete data for this selection</small>}</div>)}</section>
 
     <div className="grid2">
       <section className="panel"><h2>{METRICS[cfg.trend].label} over time</h2>
@@ -215,7 +216,7 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
           lines={[{name: METRICS[resultKey].label, color: COLORS[0], values: series(resultKey), fmt: v => METRICS[resultKey].fmt(v, currency), axis: short}]}/></section>
     </div>
     <div className="grid2">
-      <section className="panel"><h2>Funnel</h2><Funnel total={total} currency={currency}/></section>
+      <section className="panel"><h2>Funnel</h2><Funnel video={video} total={total} currency={currency}/></section>
       <section className="panel"><h2>Platform breakdown</h2>
         {platforms.length ? platforms.map((p, i) => <div className="plat" key={p.name} title={fmtInt(p.t.impressions) + ' impressions'}>
           <div className="plat-head"><span>{PUBLISHERS[p.name] ?? p.name}</span><span>{fmtMoney(p.t.spend, currency)} · {fmtPct(p.t.spend / platformSpend)} · CTR {fmtPct(p.t.clicks / p.t.impressions)}</span></div>
@@ -226,7 +227,7 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
       <section className="panel"><div className="head-row"><h2>Daily heatmap</h2>
       <select aria-label="Heatmap metric" value={heatKey} onChange={e => setHeatMetric(e.target.value)}>
         {cfg.kpis.map(k => <option key={k} value={k}>{METRICS[k].label}</option>)}</select></div>
-      <Heatmap rows={filtered} metric={heatKey} currency={currency}/></section>
+      <Heatmap key={heatKey} rows={filtered} metric={heatKey} currency={currency}/></section>
     <section className="panel"><div className="head-row"><h2>Demographics</h2>
       <select aria-label="Demographic metric" value={demoMetric} onChange={e => setDemoMetric(e.target.value)}>
         <option value="impressions">Impressions</option><option value="clicks">Link clicks</option><option value="spend">Spend</option></select></div>

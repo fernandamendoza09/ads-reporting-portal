@@ -3,6 +3,7 @@ import db from '../../../lib/db.mjs';
 import {identity} from '../../../lib/auth';
 import {demoRows, demoPlatformRows, demoCreativeRows, demoDemographicRows, release as demoRelease} from '../../../lib/demo';
 import {campaignKey, objectiveOf} from '../../../lib/metrics';
+import PublicViews from './PublicViews';
 import Share from './Share';
 export const dynamic = 'force-dynamic';
 export const metadata = {robots:{index:false,follow:false},referrer:'no-referrer'};
@@ -46,9 +47,10 @@ export default async function Report({params}) {
       SELECT 1 FROM release_access WHERE email=$3 AND release_id=c.release_id))`;
     const args = shared ? [release.id,token] : [id,user.admin,user.email];
     const [metrics, status, platforms, creatives, demographics] = await Promise.all([
-      db.query(`SELECT d.*,d.day::text AS day,c.name AS campaign,c.objective,a.name AS account,a.currency
+      db.query(`SELECT d.*,y.public_views,d.day::text AS day,c.name AS campaign,c.objective,a.name AS account,a.currency
         FROM daily_performance d JOIN campaigns c ON (d.platform,d.account_id,d.campaign_id)=(c.platform,c.account_id,c.id)
         JOIN accounts a ON (a.platform,a.id)=(c.platform,c.account_id)
+        LEFT JOIN youtube_public_daily y ON (y.platform,y.account_id,y.campaign_id,y.day)=(d.platform,d.account_id,d.campaign_id,d.day)
         WHERE ${access} ORDER BY d.day,c.name`, args),
       db.query(`SELECT DISTINCT a.name,a.id,a.platform,a.last_success,a.sync_status FROM accounts a
         JOIN campaigns c ON (a.platform,a.id)=(c.platform,c.account_id) WHERE ${access} ORDER BY a.name`, args),
@@ -70,7 +72,9 @@ export default async function Report({params}) {
     demographicRows = demographics.rows.map(r => num({...r, ck: campaignKey(r)}));
     accounts = status.rows;
   }
-  rows = rows.map(r => ({account_id: r.account_id, account: r.account, currency: r.currency, ck: campaignKey(r),
+  const inputs = admin ? rows.filter(r=>r.platform==='google' && objectiveOf(r.objective)==='video')
+    .map(r=>({ck:campaignKey(r),campaign:r.campaign,account:r.account,campaign_id:r.campaign_id,account_id:r.account_id,day:r.day,public_views:r.public_views ?? null})) : [];
+  rows = rows.map(r => ({publicViews:r.public_views == null ? null : Number(r.public_views), account_id: r.account_id, account: r.account, currency: r.currency, ck: campaignKey(r),
     campaign: r.campaign, objective: objectiveOf(r.objective), day: r.day, spend: r.spend, impressions: r.impressions,
     reach: r.reach ?? null, clicks: r.clicks, lpv: r.lpv ?? null, conversions: r.conversions ?? null, revenue: r.revenue ?? null, views: r.views ?? null}));
   demographicRows = demographicRows.map(r => ({ck: r.ck, currency: r.currency, day: r.day, age: r.age, gender: r.gender,
@@ -100,6 +104,7 @@ export default async function Report({params}) {
   return <>
     <div className="intro report-intro">{!shared && <a href="/">← All reports</a>}<div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>{[...new Set(accounts.map(a => a.platform === 'google' ? 'Google Ads & YouTube' : 'Meta Ads'))].join(' + ') || 'Meta Ads'} performance</p></div>
     {admin && <Share id={id} token={link}/>}
+    {admin && <PublicViews release={id} rows={inputs}/>}
     <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows} demographicRows={demographicRows} admin={!!admin}/>
     {admin && <section className="panel"><h2>Data freshness</h2>{fresh.map(a =>
       <div className="access-row" key={a.key}><strong>{a.name}</strong><span>{a.status} · {a.at ?? 'No live sync yet'}</span></div>
