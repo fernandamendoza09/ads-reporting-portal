@@ -112,7 +112,7 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
   const currencies = [...by(rows, r => r.currency)].sort((a, b) => b[1].length - a[1].length).map(([c]) => c);
   const allDays = [...new Set(rows.map(r => r.day))].sort();
   const [currency, setCurrency] = useState(currencies[0]);
-  const [objective, setObjective] = useState('all');
+  const [selectedObjective, setObjective] = useState('all');
   const [account, setAccount] = useState('');
   const [campaign, setCampaign] = useState('');
   const [range, setRange] = useState('all');
@@ -135,7 +135,9 @@ export default function Dashboard({rows, platformRows, creativeRows, demographic
 
   const inCurrency = rows.filter(r => r.currency === currency);
   const present = new Set(inCurrency.map(r => r.objective));
-  const objectives = ['all', ...Object.keys(OBJECTIVES).filter(k => k !== 'all' && present.has(k))];
+  const videoOnly = present.size === 1 && present.has('video');
+  const objective = videoOnly ? 'video' : present.has(selectedObjective) ? selectedObjective : 'all';
+  const objectives = videoOnly ? ['video'] : ['all', ...Object.keys(OBJECTIVES).filter(k => k !== 'all' && present.has(k))];
   const cfg = OBJECTIVES[objective] ?? OBJECTIVES.all;
   const scoped = inCurrency.filter(r => (objective === 'all' || r.objective === objective) && (!admin || !account || r.account_id === account));
   const campaigns = [...by(scoped, r => r.ck)];
