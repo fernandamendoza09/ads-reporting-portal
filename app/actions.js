@@ -1,4 +1,5 @@
 'use server';
+import {randomBytes} from 'node:crypto';
 import {redirect} from 'next/navigation';
 import {authenticate, clearSession, identity, hashPassword} from '../lib/auth';
 import db from '../lib/db.mjs';
@@ -41,4 +42,19 @@ export async function updateAdmin(form) {
     await db.query('DELETE FROM release_access WHERE email=$1 AND release_id=$2', [email, release]);
   }
   redirect('/admin');
+}
+
+export async function changeLink(form) {
+  if (!(await identity())?.admin) throw new Error('Access denied');
+  const id = String(form.get('release'));
+  const action = form.get('operation');
+  if (!/^[1-9]\d{0,17}$/.test(id) || !['enable','disable'].includes(action)) throw new Error('Invalid request');
+  if (action === 'enable') {
+    await db.query(`INSERT INTO report_links(release_id,token) SELECT id,$2 FROM releases WHERE id=$1
+      ON CONFLICT (release_id) DO UPDATE SET token=excluded.token WHERE report_links.token IS NULL`,
+      [id,randomBytes(24).toString('hex')]);
+  } else {
+    await db.query('UPDATE report_links SET token=NULL WHERE release_id=$1 AND token=$2',[id,form.get('token')]);
+  }
+  redirect('/report/' + id);
 }

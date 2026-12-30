@@ -3,6 +3,9 @@ import db from '../../../lib/db.mjs';
 import {identity} from '../../../lib/auth';
 import {demoRows, demoPlatformRows, demoCreativeRows, demoDemographicRows, release as demoRelease} from '../../../lib/demo';
 import {campaignKey, objectiveOf} from '../../../lib/metrics';
+import Share from './Share';
+export const dynamic = 'force-dynamic';
+export const metadata = {robots:{index:false,follow:false},referrer:'no-referrer'};
 import Dashboard from './Dashboard';
 
 
@@ -11,6 +14,9 @@ const num = row => { for (const k of NUM) if (row[k] != null) row[k] = Number(ro
 
 export default async function Report({params}) {
   const {id} = await params;
+  const shared = /^s-[0-9a-f]{48}$/.test(id);
+  const token = shared ? id.slice(2) : null;
+  let link = null;
   const demo = id === 'demo';
   let release = demoRelease;
   let rows = demoRows;
@@ -22,18 +28,23 @@ export default async function Report({params}) {
   if (demo) {
     if (!(await identity())?.admin) notFound();
   } else {
-    if (!/^\d{1,18}$/.test(id)) notFound();
-    const user = await identity();
+    if (!shared && !/^\d{1,18}$/.test(id)) notFound();
+    const user = shared ? {admin:false} : await identity();
     if (!user) redirect('/');
     admin = user.admin;
     if (!process.env.DATABASE_URL) notFound();
-    const result = await db.query(`SELECT artist,title FROM releases r WHERE id=$1
+    const result = shared
+      ? await db.query('SELECT r.id,r.artist,r.title FROM releases r JOIN report_links l ON l.release_id=r.id WHERE l.token=$1',[token])
+      : await db.query(`SELECT artist,title FROM releases r WHERE id=$1
       AND ($2::boolean OR EXISTS(SELECT 1 FROM release_access WHERE email=$3 AND release_id=r.id))`, [id,user.admin,user.email]);
     release = result.rows[0];
     if (!release) notFound();
-    const access = `c.release_id=$1 AND ($2::boolean OR EXISTS(
+    if (admin) link = (await db.query('SELECT token FROM report_links WHERE release_id=$1',[id])).rows[0]?.token ?? null;
+    const access = shared
+      ? 'c.release_id=$1 AND EXISTS(SELECT 1 FROM report_links WHERE release_id=c.release_id AND token=$2)'
+      : `c.release_id=$1 AND ($2::boolean OR EXISTS(
       SELECT 1 FROM release_access WHERE email=$3 AND release_id=c.release_id))`;
-    const args = [id,user.admin,user.email];
+    const args = shared ? [release.id,token] : [id,user.admin,user.email];
     const [metrics, status, platforms, creatives, demographics] = await Promise.all([
       db.query(`SELECT d.*,d.day::text AS day,c.name AS campaign,c.objective,a.name AS account,a.currency
         FROM daily_performance d JOIN campaigns c ON (d.platform,d.account_id,d.campaign_id)=(c.platform,c.account_id,c.id)
@@ -68,10 +79,27 @@ export default async function Report({params}) {
   creativeRows = creativeRows.map(r => ({ck: r.ck, currency: r.currency, day: r.day, ad_id: r.ad_id, ad: r.ad, format: r.format,
     thumb: r.thumb, spend: r.spend, impressions: r.impressions, clicks: r.clicks, lpv: r.lpv ?? null,
     conversions: r.conversions ?? null, revenue: r.revenue ?? null, views: r.views ?? null, objective: objectiveByCampaign.get(r.ck) || 'unknown'}));
+  if (shared) {
+    const keys = new Map();
+    const alias = value => {
+      if (!keys.has(value)) keys.set(value, String(keys.size+1));
+      return keys.get(value);
+    };
+    for (const group of [rows, platformRows, demographicRows, creativeRows]) {
+      for (const r of group) {
+        if (r.ad_id != null) r.ad_id = alias('ad/'+r.ck+'/'+r.ad_id);
+        r.ck = alias('campaign/'+r.ck);
+        delete r.account_id;
+        delete r.account;
+        delete r.campaign_id;
+      }
+    }
+  }
   const fresh = accounts.map(a => ({key: String(a.id ?? a.name), name: a.name, status: a.sync_status,
     at: a.last_success ? new Date(a.last_success).toISOString().slice(0,16).replace('T',' ') + ' UTC' : null}));
   return <>
-    <div className="intro report-intro"><a href="/">← All reports</a><div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>{[...new Set(accounts.map(a => a.platform === 'google' ? 'Google Ads & YouTube' : 'Meta Ads'))].join(' + ') || 'Meta Ads'} performance</p></div>
+    <div className="intro report-intro">{!shared && <a href="/">← All reports</a>}<div className="eyebrow">{release.artist}{demo && ' · Fictional demo'}</div><h1>{release.title}</h1><p>{[...new Set(accounts.map(a => a.platform === 'google' ? 'Google Ads & YouTube' : 'Meta Ads'))].join(' + ') || 'Meta Ads'} performance</p></div>
+    {admin && <Share id={id} token={link}/>}
     <Dashboard rows={rows} platformRows={platformRows} creativeRows={creativeRows} demographicRows={demographicRows} admin={!!admin}/>
     {admin && <section className="panel"><h2>Data freshness</h2>{fresh.map(a =>
       <div className="access-row" key={a.key}><strong>{a.name}</strong><span>{a.status} · {a.at ?? 'No live sync yet'}</span></div>

@@ -134,3 +134,9 @@ CREATE INDEX IF NOT EXISTS qualified_listens_track_time ON qualified_listens (tr
 
 ALTER TABLE qualified_listens ADD COLUMN IF NOT EXISTS artist_name text;
 CREATE INDEX IF NOT EXISTS qualified_listens_artist_time ON qualified_listens (artist_name, qualified_at DESC);
+
+-- A null token records revocation, including for initial links.
+CREATE TABLE IF NOT EXISTS report_links (
+  release_id bigint PRIMARY KEY REFERENCES releases(id) ON DELETE CASCADE,
+  token text UNIQUE CHECK (token ~ '^[0-9a-f]{48}$')
+);
